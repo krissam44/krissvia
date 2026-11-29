@@ -4,6 +4,18 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.7.0 — 29/11/2026
+
+**Sauvegarde**
+- Copie hors de la machine : après chaque sauvegarde saine, l'archive part par rsync vers une autre machine (la VM
+  de la maison pour le Pi de l'appartement). La clé dédiée ne peut qu'y déposer, ni relire ni effacer. Réglage dans
+  `/etc/krissvia/sauvegarde.env`, clé créée par `installer.sh` ; rien ne change tant que la destination n'est pas
+  réglée. Mode d'emploi et restauration à blanc : `docs/DEPLOIEMENT.md` § 8.
+
+**Supervision**
+- Famille « Sauvegarde » : alerte si la dernière sauvegarde a plus de 12 h (timer arrêté, machine éteinte), ou si
+  la copie hors de la machine n'a jamais réussi ou est en retard. Réglable dans la page Supervision.
+
 ## 1.6.1 — 28/11/2026
 
 **Électricité**

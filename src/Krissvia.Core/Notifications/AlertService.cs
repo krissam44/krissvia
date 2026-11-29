@@ -62,6 +62,18 @@ public sealed record DiskAlertSettings
     public int MinFreeMegabytes { get; init; } = 1024;
 }
 
+/// <summary>
+/// Sauvegarde : la dernière archive (et la dernière copie hors de la machine, si elle est réglée) plus vieille que le
+/// seuil. Le timer passe toutes les 6 h : 12 h, c'est un passage manqué de plus que le hasard.
+/// </summary>
+public sealed record BackupAlertSettings
+{
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Âge maximal de la dernière sauvegarde (1 à 168 h).</summary>
+    public int MaxAgeHours { get; init; } = 12;
+}
+
 /// <summary>Problèmes signalés par les plugins : toute entité de classe <c>problem</c> qui passe à vrai.</summary>
 public sealed record ProblemAlertSettings
 {
@@ -87,6 +99,7 @@ public sealed record AlertSettings
     public PublicIpAlertSettings PublicIp { get; init; } = new();
     public PresenceAlertSettings Presence { get; init; } = new();
     public DiskAlertSettings Disk { get; init; } = new();
+    public BackupAlertSettings Backup { get; init; } = new();
     public LoadSheddingAlertSettings LoadShedding { get; init; } = new();
     public ProblemAlertSettings Problems { get; init; } = new();
 
@@ -224,6 +237,8 @@ public sealed class AlertService(NotificationService notifier, IConfigurationSto
             throw new NotificationValidationException("délai avant alerte : de 1 à 120 min");
         if (reglages.Disk.MinFreeMegabytes is < 100 or > 102400)
             throw new NotificationValidationException("espace disque minimal : de 100 Mo à 100 Go");
+        if (reglages.Backup.MaxAgeHours is < 1 or > 168)
+            throw new NotificationValidationException("âge maximal de la sauvegarde : de 1 à 168 h");
 
         await store.SaveAsync(Collection, new ConfigurationDocument(DocumentId, JsonSerializer.Serialize(reglages, Json)), ct);
         _reglages = reglages;

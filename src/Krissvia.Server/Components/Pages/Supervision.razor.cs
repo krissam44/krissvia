@@ -20,8 +20,8 @@ public partial class Supervision : IDisposable
 
     private sealed class Formulaire
     {
-        public bool Plugins, Internet, IpPublique, Capteurs, Piles, Disque, Presence, Delestage, Problemes, References;
-        public int PluginsMin, InternetMin, CapteursMin, PilesPct, DisqueMo, ReferencesMin;
+        public bool Plugins, Internet, IpPublique, Capteurs, Piles, Disque, Sauvegarde, Presence, Delestage, Problemes, References;
+        public int PluginsMin, InternetMin, CapteursMin, PilesPct, DisqueMo, SauvegardeH, ReferencesMin;
     }
 
     private Formulaire _f = new();
@@ -38,7 +38,8 @@ public partial class Supervision : IDisposable
     [
         new("Plugins", Icons.Material.Filled.Extension, [SupervisionCategory.Plugin], "Aucun plugin activé (page Services)."),
         new("Connexions", Icons.Material.Filled.Public, [SupervisionCategory.Internet], "Aucune entité de connectivité (box, platines, ponts)."),
-        new("Système", Icons.Material.Filled.Storage, [SupervisionCategory.Presence, SupervisionCategory.Disk], "Ni détection de présence ni contrôle du disque."),
+        new("Système", Icons.Material.Filled.Storage, [SupervisionCategory.Presence, SupervisionCategory.Disk, SupervisionCategory.Backup],
+            "Ni détection de présence, ni contrôle du disque, ni sauvegarde."),
         new("Signalés par les plugins", Icons.Material.Filled.ReportProblem, [SupervisionCategory.Problem], "Aucun plugin ne signale de problèmes (sous-tension, machine arrêtée…)."),
         new("Capteurs", Icons.Material.Filled.Sensors, [SupervisionCategory.Sensor], "Aucun capteur surveillé pour l'instant."),
         new("Piles", Icons.Material.Filled.BatteryStd, [SupervisionCategory.Battery], "Aucune pile surveillée."),
@@ -111,6 +112,7 @@ public partial class Supervision : IDisposable
             Capteurs = r.Sensors.Enabled, CapteursMin = r.Sensors.SilentMinutes,
             Piles = r.Battery.Enabled, PilesPct = r.Battery.ThresholdPercent,
             Disque = r.Disk.Enabled, DisqueMo = r.Disk.MinFreeMegabytes,
+            Sauvegarde = r.Backup.Enabled, SauvegardeH = r.Backup.MaxAgeHours,
             Presence = r.Presence.Enabled,
             Delestage = r.LoadShedding.Enabled,
             Problemes = r.Problems.Enabled,
@@ -136,6 +138,7 @@ public partial class Supervision : IDisposable
                 Sensors = new SensorAlertSettings { Enabled = _f.Capteurs, SilentMinutes = _f.CapteursMin },
                 Battery = new BatteryAlertSettings { Enabled = _f.Piles, ThresholdPercent = _f.PilesPct },
                 Disk = new DiskAlertSettings { Enabled = _f.Disque, MinFreeMegabytes = _f.DisqueMo },
+                Backup = new BackupAlertSettings { Enabled = _f.Sauvegarde, MaxAgeHours = _f.SauvegardeH },
                 Presence = new PresenceAlertSettings { Enabled = _f.Presence },
                 LoadShedding = new LoadSheddingAlertSettings { Enabled = _f.Delestage },
                 Problems = new ProblemAlertSettings { Enabled = _f.Problemes },
@@ -155,6 +158,7 @@ public partial class Supervision : IDisposable
         SupervisionCategory.Plugin => Icons.Material.Filled.Extension,
         SupervisionCategory.Presence => Icons.Material.Filled.Home,
         SupervisionCategory.Disk => Icons.Material.Filled.Storage,
+        SupervisionCategory.Backup => Icons.Material.Filled.Backup,
         SupervisionCategory.Battery => Icons.Material.Filled.BatteryAlert,
         SupervisionCategory.Problem => Icons.Material.Filled.ReportProblem,
         SupervisionCategory.Reference => Icons.Material.Filled.LinkOff,

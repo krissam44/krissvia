@@ -6,7 +6,7 @@ using Krissvia.Core.States;
 
 namespace Krissvia.Core.Supervision;
 
-public enum SupervisionCategory { Internet, Plugin, Presence, Disk, Sensor, Battery, Problem, Reference }
+public enum SupervisionCategory { Internet, Plugin, Presence, Disk, Sensor, Battery, Problem, Reference, Backup }
 
 /// <summary>L'état d'un plugin activé, tel que la supervision le voit.</summary>
 public sealed record PluginHealth(string Id, string Name, bool Connected);
@@ -17,6 +17,7 @@ public sealed record PluginHealth(string Id, string Name, bool Connected);
 /// <param name="DiskFreeBytes">Espace libre à côté de la base ; null : inconnu.</param>
 /// <param name="Zone">Le fuseau des heures écrites dans les messages ; null : celui du serveur.</param>
 /// <param name="References">Les entités que visent les modules et les plugins (<see cref="IEntityReferenceSource"/>).</param>
+/// <param name="Backup">Le dossier des sauvegardes ; null : pas de sauvegarde installée sur cette machine.</param>
 public sealed record SupervisionInput(
     DateTimeOffset Now,
     IReadOnlyList<RegisteredEntity> Entities,
@@ -25,7 +26,8 @@ public sealed record SupervisionInput(
     bool? PresenceLost,
     long? DiskFreeBytes,
     TimeZoneInfo? Zone = null,
-    IReadOnlyList<EntityReference>? References = null);
+    IReadOnlyList<EntityReference>? References = null,
+    BackupStatus? Backup = null);
 
 /// <summary>Un point surveillé, en panne ou non.</summary>
 /// <param name="Key">La clé de l'alerte : un incident par clé.</param>
@@ -93,6 +95,31 @@ public static class SupervisionRules
             var mo = libre / (1024 * 1024);
             items.Add(new SupervisionItem("disque", SupervisionCategory.Disk, "Espace disque", mo < r.Disk.MinFreeMegabytes,
                 $"{Taille(libre)} libres à côté de la base (seuil {Taille(r.Disk.MinFreeMegabytes * 1024L * 1024)})"));
+        }
+
+        if (r.Backup.Enabled && entree.Backup is { } sauvegarde)
+        {
+            var max = TimeSpan.FromHours(r.Backup.MaxAgeHours);
+            items.Add(sauvegarde.LastLocal is { } locale
+                ? new SupervisionItem("sauvegarde", SupervisionCategory.Backup, "Sauvegarde", entree.Now - locale > max,
+                    $"dernière sauvegarde le {Heure(locale, entree.Zone)}", locale + max)   // en retard depuis
+                // Dossier vide : tout juste installé, le premier passage du timer peut être six heures plus tard. Le seuil
+                // court alors depuis le premier constat (délai de grâce) plutôt que d'alerter à la première minute.
+                : new SupervisionItem("sauvegarde", SupervisionCategory.Backup, "Sauvegarde", true,
+                    "aucune sauvegarde dans le dossier", GraceMinutes: r.Backup.MaxAgeHours * 60));
+
+            // Une seule copie distante manquée (réseau coupé à 06 h 15) ne dit rien tant que la précédente est récente ;
+            // une copie qui n'a jamais réussi (réglage faux à l'installation) se dit tout de suite.
+            if (sauvegarde.RemoteConfigured)
+            {
+                var detail = (sauvegarde.LastRemote is { } distante
+                        ? $"dernière copie hors de la machine le {Heure(distante, entree.Zone)}"
+                        : "copie hors de la machine jamais réussie")
+                    + (sauvegarde is { RemoteError: { } erreur, RemoteErrorAt: { } quand }
+                        ? $" ; dernier échec le {Heure(quand, entree.Zone)} : {erreur}" : "");
+                items.Add(new SupervisionItem("sauvegarde-distante", SupervisionCategory.Backup, "Copie hors de la machine",
+                    sauvegarde.LastRemote is not { } d || entree.Now - d > max, detail, sauvegarde.LastRemote + max ?? sauvegarde.RemoteErrorAt));
+            }
         }
 
         // Un problème signalé par un plugin (sous-tension d'un Raspberry, machine virtuelle arrêtée…) : le cœur n'a pas à

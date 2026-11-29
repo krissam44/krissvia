@@ -11,6 +11,8 @@ Type=oneshot
 User=krissvia
 Group=krissvia
 
+# Copie hors de la machine (DISTANT, DISTANT_PORT) : facultative, le « - » tolère un fichier absent.
+EnvironmentFile=-/etc/krissvia/sauvegarde.env
 ExecStart=/usr/local/bin/sauvegarde-krissvia.sh
 
 # Durcissement : tout le système est en lecture seule sauf les deux dossiers listés.

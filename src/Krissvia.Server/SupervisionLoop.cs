@@ -11,6 +11,9 @@ namespace Krissvia.Server;
 /// l'analyse météo. Rassemble ce que regardent les règles — entités, plugins activés, présence, disque de la base — et
 /// laisse <see cref="SupervisionWatch"/> conclure. Le journal ne note que les changements.
 /// </summary>
+/// <summary>Où regarder : le dossier de la base (espace disque) et celui des sauvegardes (null : aucun).</summary>
+internal sealed record SupervisionPaths(string DatabaseDirectory, string? BackupDirectory);
+
 internal sealed partial class SupervisionLoop(
     SupervisionWatch watch,
     IEntityRegistry registry,
@@ -18,7 +21,7 @@ internal sealed partial class SupervisionLoop(
     PluginSupervisor plugins,
     HomePresence presence,
     IEnumerable<IEntityReferenceSource> references,
-    string databaseDirectory,
+    SupervisionPaths paths,
     TimeProvider clock,
     ILogger<SupervisionLoop> logger) : BackgroundService
 {
@@ -66,18 +69,30 @@ internal sealed partial class SupervisionLoop(
 
         var p = presence.Current;
         return new SupervisionInput(clock.GetUtcNow(), registry.Loaded, states, etatPlugins,
-            p is { Tracked: > 0 } ? p.DetectionLost : null, EspaceLibre(), clock.LocalTimeZone, visees);
+            p is { Tracked: > 0 } ? p.DetectionLost : null, EspaceLibre(), clock.LocalTimeZone, visees, Sauvegarde());
     }
 
     private long? EspaceLibre()
     {
         try
         {
-            return new DriveInfo(Path.GetFullPath(databaseDirectory)).AvailableFreeSpace;
+            return new DriveInfo(Path.GetFullPath(paths.DatabaseDirectory)).AvailableFreeSpace;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return null;   // inconnu : on ne conclut rien
+        }
+    }
+
+    private BackupStatus? Sauvegarde()
+    {
+        try
+        {
+            return BackupStatus.Read(paths.BackupDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;   // illisible : on ne conclut rien (le dossier est à krissvia, installé ainsi par installer.sh)
         }
     }
 
