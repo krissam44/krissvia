@@ -174,6 +174,7 @@ public class SupervisionTests
         public List<RegisteredEntity> Entites { get; } = [];
         public List<PluginHealth> Plugins { get; } = [];
         public List<EntityReference> References { get; } = [];
+        public BackupStatus? Sauvegarde { get; set; }
 
         public Banc()
         {
@@ -187,7 +188,7 @@ public class SupervisionTests
         public Task<SupervisionReport> VerifierAsync(TimeSpan apres)
         {
             Horloge.SetUtcNow(T0 + apres);
-            return Supervision.CheckAsync(Entree(Horloge.GetUtcNow(), Etats, Entites, Plugins, references: References));
+            return Supervision.CheckAsync(Entree(Horloge.GetUtcNow(), Etats, Entites, Plugins, references: References) with { Backup = Sauvegarde });
         }
 
         public IEnumerable<string> Titres => Ntfy.Recues.Select(r => r.Titre);
@@ -332,5 +333,102 @@ public class SupervisionTests
 
         Assert.False(b.Alertes.IsActive("plugin:shelly"));
         Assert.Equal(["Service arrêté : Shelly"], b.Titres);
+    }
+
+    // ── Sauvegarde ───────────────────────────────────────────────────────────
+
+    private static List<SupervisionItem> Sauvegardes(BackupStatus? statut) =>
+        [.. SupervisionRules.Evaluate(Entree(T0, new EtatsEnMemoire(), []) with { Backup = statut }, Reglages, false)
+            .Where(i => i.Category == SupervisionCategory.Backup)];
+
+    [Fact]
+    public void Une_sauvegarde_est_en_retard_au_dela_du_seuil_et_rien_n_est_surveille_sans_dossier()
+    {
+        Assert.Empty(Sauvegardes(null));                                                  // PC de développement
+
+        var recente = Assert.Single(Sauvegardes(new BackupStatus(T0.AddHours(-11.9), null)));
+        Assert.False(recente.Problem);
+        Assert.Equal("dernière sauvegarde le 21/10 22:06", recente.Detail);
+
+        Assert.True(Assert.Single(Sauvegardes(new BackupStatus(T0.AddHours(-12.1), null))).Problem);
+    }
+
+    [Fact]
+    public void Un_dossier_encore_vide_laisse_au_premier_passage_le_temps_du_seuil()
+    {
+        var vide = Assert.Single(Sauvegardes(new BackupStatus(null, null)));
+
+        Assert.True(vide.Problem);
+        Assert.Equal(12 * 60, vide.GraceMinutes);   // juste installé : le timer passe dans les six heures
+    }
+
+    [Fact]
+    public void La_copie_distante_n_est_surveillee_qu_une_fois_tentee_et_un_echec_isole_ne_compte_pas()
+    {
+        Assert.DoesNotContain(Sauvegardes(new BackupStatus(T0, null)), i => i.Key == "sauvegarde-distante");
+
+        var jamais = Sauvegardes(new BackupStatus(T0, null, "Permission denied (publickey)", T0)).Single(i => i.Key == "sauvegarde-distante");
+        Assert.True(jamais.Problem);   // réglage faux à l'installation : dit tout de suite
+        Assert.Contains("jamais réussie", jamais.Detail);
+        Assert.Contains("Permission denied (publickey)", jamais.Detail);
+
+        var isole = Sauvegardes(new BackupStatus(T0, T0.AddHours(-6), "Connection timed out", T0)).Single(i => i.Key == "sauvegarde-distante");
+        Assert.False(isole.Problem);   // la précédente a six heures : un réseau coupé à 06 h 15 n'est pas une panne
+        Assert.Contains("Connection timed out", isole.Detail);
+
+        Assert.True(Sauvegardes(new BackupStatus(T0, T0.AddHours(-13))).Single(i => i.Key == "sauvegarde-distante").Problem);
+    }
+
+    [Fact]
+    public async Task Une_sauvegarde_qui_ne_tourne_plus_alerte_une_fois_puis_se_dit_retablie()
+    {
+        var b = new Banc { Sauvegarde = new BackupStatus(T0.AddHours(-11), null) };
+
+        await b.VerifierAsync(Min(0));
+        await b.VerifierAsync(Min(59));
+        Assert.Empty(b.Ntfy.Recues);
+
+        await b.VerifierAsync(Min(61));    // douze heures et une minute
+        await b.VerifierAsync(Min(120));
+        Assert.Equal(["Sauvegarde en retard"], b.Titres);
+        Assert.Contains("journalctl -u sauvegarde-krissvia", b.Ntfy.Recues[0].Message);
+
+        b.Sauvegarde = new BackupStatus(T0 + Min(130), null);
+        await b.VerifierAsync(Min(131));
+        Assert.Equal(["Sauvegarde en retard", "Sauvegarde rétablie"], b.Titres);
+    }
+
+    [Fact]
+    public void Le_dossier_se_lit_archives_et_marqueurs_compris_et_un_echec_regle_est_oublie()
+    {
+        var dossier = Directory.CreateTempSubdirectory("kv-sauvegardes-").FullName;
+        try
+        {
+            void Fichier(string nom, DateTimeOffset quand, string contenu = "")
+            {
+                var chemin = Path.Combine(dossier, nom);
+                File.WriteAllText(chemin, contenu);
+                File.SetLastWriteTimeUtc(chemin, quand.UtcDateTime);
+            }
+
+            Assert.Null(BackupStatus.Read(Path.Combine(dossier, "absent")));
+            Assert.Equal(new BackupStatus(null, null), BackupStatus.Read(dossier));
+
+            Fichier("krissvia-20261022-001500.tar.gz", T0.AddHours(-10));
+            Fichier("krissvia-20261022-061500.tar.gz", T0.AddHours(-4));
+            Fichier("autre.tar.gz", T0);                                       // pas une archive de la sauvegarde
+            Fichier(BackupStatus.RemoteErrorMarker, T0.AddHours(-10), "ssh: connect to host vm port 22: Connection timed out\n");
+            Fichier(BackupStatus.RemoteOkMarker, T0.AddHours(-4));
+            Assert.Equal(new BackupStatus(T0.AddHours(-4), T0.AddHours(-4)), BackupStatus.Read(dossier));   // échec réglé depuis
+
+            Fichier(BackupStatus.RemoteErrorMarker, T0.AddHours(-1), "rsync: connection unexpectedly closed\nrsync error: code 12\n");
+            var statut = BackupStatus.Read(dossier)!;
+            Assert.Equal("rsync: connection unexpectedly closed rsync error: code 12", statut.RemoteError);
+            Assert.Equal(T0.AddHours(-1), statut.RemoteErrorAt);
+        }
+        finally
+        {
+            Directory.Delete(dossier, recursive: true);
+        }
     }
 }

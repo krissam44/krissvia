@@ -18,6 +18,12 @@
 #
 # Les réglages ntfy sont relus depuis la copie saine et mis en cache : le jour où la base devient illisible,
 # c'est le cache qui permet encore de prévenir. Aucun secret n'est écrit dans ce script.
+#
+# COPIE HORS DE LA MACHINE (facultative, /etc/krissvia/sauvegarde.env) : la sauvegarde locale protège d'une
+# corruption, pas d'un SSD qui lâche ni d'une machine volée. Si DISTANT est réglé, chaque archive saine part aussi
+# par rsync vers une autre machine, où la clé dédiée ne peut QU'ÉCRIRE (rrsync -wo -no-del) : une machine compromise
+# ne peut ni relire ni effacer les copies de l'autre site (docs/DEPLOIEMENT.md § 8). Un échec de copie ne fait pas
+# échouer la sauvegarde — elle est faite — et laisse un marqueur que la supervision de Krissvia lit et signale.
 
 set -eu
 
@@ -26,6 +32,10 @@ BASE=${BASE:-$DONNEES/krissvia.db}
 DEST=${DEST:-/var/backups/krissvia}
 RETENTION=${RETENTION:-28}          # 28 copies = 7 jours à raison d'une toutes les 6 h
 CACHE_NTFY="$DEST/.ntfy"
+DISTANT=${DISTANT:-}                 # utilisateur@machine ; vide : pas de copie hors de la machine
+DISTANT_PORT=${DISTANT_PORT:-22}
+DISTANT_CLE=${DISTANT_CLE:-/etc/krissvia/sauvegarde-distante}
+DISTANT_HOTES=${DISTANT_HOTES:-/etc/krissvia/sauvegarde-distante.hotes}
 
 horodate=$(date +%Y%m%d-%H%M%S)
 travail="$DEST/.en-cours-$horodate"
@@ -98,3 +108,20 @@ ls -1t "$DEST"/krissvia-*.tar.gz 2>/dev/null | tail -n +$((RETENTION + 1)) | xar
 
 nb=$(ls -1 "$DEST"/krissvia-*.tar.gz 2>/dev/null | wc -l)
 echo "Sauvegarde OK : $(basename "$final") ($(du -h "$final" | cut -f1)) — $nb copie(s) conservée(s)"
+
+# ── 6. Copie hors de la machine ───────────────────────────────────────────────
+# StrictHostKeyChecking=yes avec un fichier d'hôtes à part : une machine qui changerait d'empreinte (ou qu'on
+# imiterait) ne reçoit rien. BatchMode : jamais de question, jamais de mot de passe attendu.
+if [ -n "$DISTANT" ]; then
+    ssh_cmd="ssh -i $DISTANT_CLE -p $DISTANT_PORT -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20"
+    ssh_cmd="$ssh_cmd -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$DISTANT_HOTES"
+    if sortie=$(rsync -t --timeout=300 -e "$ssh_cmd" "$final" "$DISTANT:./" 2>&1); then
+        touch "$DEST/.copie-distante-ok"
+        rm -f "$DEST/.copie-distante-echec"
+        echo "Copie hors de la machine OK : $DISTANT"
+    else
+        # Les dernières lignes suffisent (rsync répète son code de sortie) ; la date du fichier dit quand.
+        printf '%s\n' "$sortie" | tail -n 3 > "$DEST/.copie-distante-echec"
+        echo "ÉCHEC de la copie hors de la machine ($DISTANT) : $(tr '\n' ' ' < "$DEST/.copie-distante-echec")" >&2
+    fi
+fi

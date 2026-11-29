@@ -99,6 +99,25 @@ fi
 chown root:root "$CONFIG/krissvia.env"
 chmod 600 "$CONFIG/krissvia.env"
 
+# ── Copie des sauvegardes hors de la machine ──────────────────────────────────
+# Une clé dédiée, sans phrase de passe (le timer tourne sans personne), lisible du seul utilisateur krissvia. Elle
+# ne sert à rien tant que DISTANT n'est pas réglé dans sauvegarde.env, et ne permet côté destination que de déposer.
+if [ ! -f "$CONFIG/sauvegarde.env" ]; then
+    install -o root -g root -m 600 "$SOURCE/raspberry/sauvegarde.env.exemple" "$CONFIG/sauvegarde.env"
+fi
+if [ ! -f "$CONFIG/sauvegarde-distante" ] && command -v ssh-keygen >/dev/null; then
+    info "Création de la clé de copie des sauvegardes ($CONFIG/sauvegarde-distante)"
+    ssh-keygen -q -t ed25519 -N '' -C "sauvegarde-krissvia@$(hostname)" -f "$CONFIG/sauvegarde-distante"
+fi
+if [ -f "$CONFIG/sauvegarde-distante" ]; then
+    chown "$UTILISATEUR:$UTILISATEUR" "$CONFIG/sauvegarde-distante"
+    chmod 600 "$CONFIG/sauvegarde-distante"
+    touch "$CONFIG/sauvegarde-distante.hotes"
+    chown "$UTILISATEUR:$UTILISATEUR" "$CONFIG/sauvegarde-distante.hotes"
+    chmod 644 "$CONFIG/sauvegarde-distante.hotes"
+fi
+command -v rsync >/dev/null || echo "ATTENTION : rsync absent, la copie hors de la machine échouera (sudo apt install rsync)."
+
 # ── Unités systemd ────────────────────────────────────────────────────────────
 info "Installation des unités systemd"
 install -m 644 "$SOURCE/raspberry/krissvia.service" /etc/systemd/system/

@@ -140,7 +140,13 @@ builder.Services.AddHostedService<PublicIpLoop>();
 builder.Services.AddHostedService<PresenceLoop>();
 builder.Services.AddHostedService<RoomAverageLoop>();
 builder.Services.AddHostedService<AlarmLoop>();
-builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<SupervisionLoop>(sp, Path.GetDirectoryName(cheminBase)!));
+// Le dossier des sauvegardes de sauvegarde-krissvia.sh (deploy/raspberry/) : sous Linux, celui qu'installe installer.sh,
+// sauf réglage Backup:Directory. Ailleurs, aucun : un PC de développement n'a pas de sauvegarde à surveiller.
+var dossierSauvegardes = builder.Configuration["Backup:Directory"] is { Length: > 0 } reglageSauvegardes
+    ? Path.GetFullPath(reglageSauvegardes, builder.Environment.ContentRootPath)
+    : OperatingSystem.IsLinux() ? "/var/backups/krissvia" : null;
+builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<SupervisionLoop>(sp,
+    new SupervisionPaths(Path.GetDirectoryName(cheminBase)!, dossierSauvegardes)));
 
 // Services : les plugins installés sur cette machine, lancés et surveillés par le cœur.
 builder.Services.AddSingleton<IPluginLauncher, ProcessPluginLauncher>();

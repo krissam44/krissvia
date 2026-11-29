@@ -13,7 +13,9 @@
 | `/opt/krissvia/raspberry/` | les fichiers de ce kit, pour mémoire | root | oui |
 | `/var/lib/krissvia/` | `krissvia.db` (+ `-wal`, `-shm`), `keys/`, `plugins-data/`, `widgets/` | **krissvia**, 750 | jamais |
 | `/etc/krissvia/krissvia.env` | secrets du service (`Api__Key`) | root, **600** | jamais |
-| `/var/backups/krissvia/` | sauvegardes, toutes les 6 h | krissvia, 700 | jamais |
+| `/var/backups/krissvia/` | sauvegardes, toutes les 6 h, et les marqueurs de la copie distante | krissvia, 700 | jamais |
+| `/etc/krissvia/sauvegarde.env` | copie hors de la machine (`DISTANT`, `DISTANT_PORT`), commentée par défaut | root, 600 | jamais |
+| `/etc/krissvia/sauvegarde-distante` (+ `.pub`, `.hotes`) | clé SSH de cette copie, empreinte de la destination | krissvia, 600 | jamais |
 
 Le programme ne contient rien de propre à la machine : c'est ce qui permet de le remplacer en bloc. Tout le
 reste est déjà rangé à côté de la base par le cœur (`Program.cs` : clés des cookies, données des plugins et
@@ -248,8 +250,88 @@ Supprimer `-wal` et `-shm` est correct ici, et seulement ici : la copie restaur�
 réintégré le journal), alors que ces fichiers appartiennent à l'ancienne base. Sur une base en service, les
 supprimer détruirait des transactions.
 
-**Limite connue** : les sauvegardes sont sur le même SSD que la base. Elles protègent d'une corruption logicielle,
-pas d'une panne du support — prévoir une recopie hors du Pi.
+### Surveillance
+
+La sauvegarde prévient par ntfy quand elle **échoue**, pas quand elle **ne tourne plus** (timer désactivé, machine
+restée éteinte, script supprimé). La page **Supervision** le voit : famille « Sauvegarde » (`SUPERVISION.md` § 1),
+alerte si la dernière archive de `/var/backups/krissvia` a plus de 12 h (réglable de 1 à 168 h). Autre dossier :
+`Backup__Directory=…` dans `krissvia.env`. Hors Linux, rien n'est surveillé.
+
+### Copie hors de la machine
+
+Les archives sont sur le même SSD que la base : elles protègent d'une corruption, pas d'un SSD qui lâche ni d'un Pi
+volé. Chaque archive saine peut aussi partir vers une autre machine — la VM de la maison pour le Pi de
+l'appartement, et l'inverse plus tard : chaque site garde les sauvegardes de l'autre.
+
+La clé dédiée ne peut **qu'écrire** chez la destination (`rrsync -wo -no-del`) : un Pi compromis ne peut ni relire ni
+effacer ce qu'il a déjà envoyé. Un échec d'envoi ne fait pas échouer la sauvegarde (elle est faite) ; il laisse
+`.copie-distante-echec` et la supervision le signale : tout de suite si la copie n'a **jamais** réussi (réglage
+faux), sinon quand la dernière copie réussie dépasse le seuil — un réseau coupé à 06 h 15 n'est pas une panne.
+
+**Le réseau d'abord** : la source doit joindre la destination en SSH — même réseau, VPN entre les deux sites
+(WireGuard, Tailscale), ou un port redirigé vers la destination. Le reste ne dépend pas de ce choix.
+
+**1. Sur la destination** (la VM), un compte qui ne fait que recevoir. `rrsync` est fourni par le paquet `rsync`
+(Ubuntu, Debian 12+ ; il demande `python3`) :
+
+```bash
+sudo apt install rsync
+sudo useradd --system --create-home --home-dir /var/lib/sauvegardes --shell /bin/sh sauvegardes
+sudo install -d -o sauvegardes -g sauvegardes -m 700 /srv/sauvegardes-krissvia/appartement
+sudo install -d -o sauvegardes -g sauvegardes -m 700 /var/lib/sauvegardes/.ssh
+```
+
+Puis, dans `/var/lib/sauvegardes/.ssh/authorized_keys` (sauvegardes, 600), **une ligne** par machine source — la
+clé est le contenu de `/etc/krissvia/sauvegarde-distante.pub` de la source :
+
+```text
+command="rrsync -wo -no-del /srv/sauvegardes-krissvia/appartement",restrict ssh-ed25519 AAAA… sauvegarde-krissvia@home56
+```
+
+`restrict` coupe le terminal, les redirections et l'agent ; `command=` force `rrsync` quoi que demande la source.
+
+**Rotation chez la destination, par le NOMBRE et non par l'âge** : une rotation « plus de 30 jours » effacerait
+toutes les copies d'une source qui s'est arrêtée d'envoyer — précisément celles dont on aura besoin. On garde les
+120 plus récentes (30 jours à 4 par jour) ; `/etc/cron.daily/rotation-sauvegardes-krissvia`, root, 755 :
+
+```sh
+#!/bin/sh
+for d in /srv/sauvegardes-krissvia/*/; do
+    ls -1t "$d"krissvia-*.tar.gz 2>/dev/null | tail -n +121 | xargs -r rm -f
+done
+```
+
+**2. Sur la source** (le Pi). `installer.sh` a créé la clé (`/etc/krissvia/sauvegarde-distante`) et
+`/etc/krissvia/sauvegarde.env`, commenté. Enregistrer l'empreinte de la destination (comparer avec
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` lancé sur la VM), puis régler la destination :
+
+```bash
+cat /etc/krissvia/sauvegarde-distante.pub                      # → la ligne authorized_keys ci-dessus
+ssh-keyscan -t ed25519 -p 22 192.168.1.10 | sudo tee /etc/krissvia/sauvegarde-distante.hotes
+ssh-keygen -lf /etc/krissvia/sauvegarde-distante.hotes
+sudoedit /etc/krissvia/sauvegarde.env                          # DISTANT=sauvegardes@192.168.1.10, DISTANT_PORT=22
+sudo systemctl start sauvegarde-krissvia.service
+journalctl -u sauvegarde-krissvia -n 5 --no-pager -o cat       # « Copie hors de la machine OK : … »
+```
+
+Sur la VM, l'archive est arrivée dans `/srv/sauvegardes-krissvia/appartement/`. Le premier envoi qui échoue apparaît
+dans la page Supervision à la minute suivante, avec le message de `ssh` ou de `rsync`.
+
+### Restauration à blanc
+
+Une sauvegarde qu'on n'a jamais relue n'est qu'un espoir. Une fois, et après chaque changement du script, relire la
+dernière copie **ailleurs que sur la machine en service** — sur la VM, par exemple — sans rien démarrer :
+
+```bash
+mkdir /tmp/relecture && tar -xzf /srv/sauvegardes-krissvia/appartement/krissvia-AAAAMMJJ-HHMMSS.tar.gz -C /tmp/relecture
+sqlite3 /tmp/relecture/krissvia.db "PRAGMA integrity_check;"                                  # ok
+sqlite3 /tmp/relecture/krissvia.db "SELECT collection, COUNT(*) FROM config_documents GROUP BY collection;"
+ls /tmp/relecture                                                                             # keys, plugins-data, widgets
+rm -rf /tmp/relecture                                                                         # elle contient des mots de passe
+```
+
+**Ne jamais lancer Krissvia sur cette copie** : elle pilote les mêmes radiateurs, la même box et le même ntfy que
+l'installation d'origine (incident du 30/07/2026 avec DomoMud).
 
 ## 9. Diagnostic
 
