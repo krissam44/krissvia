@@ -4,6 +4,18 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.7.1 — 07/12/2026
+
+**Thermostats**
+- Un radiateur dont l'état réel contredit l'ordre du thermostat reçoit à nouveau l'ordre, 30 s après le précédent :
+  coupé par un autre système, ordre perdu en route ou relais redémarré, il ne reste plus éteint pendant que l'écran
+  affiche « Chauffe » (à pleine puissance, le thermostat ne renvoyait jamais l'ordre). Dans l'autre sens, un radiateur
+  rallumé à la main pendant l'arrêt est recoupé. Chaque renvoi est signé `thermostat:<id>:rattrapage` dans le journal.
+
+**Divers**
+- Paquets NuGet à jour (MudBlazor 9.14, Microsoft.Extensions 10.0.13, Test.Sdk 18.11).
+- Automatismes : cartes plus compactes.
+
 ## 1.7.0 — 29/11/2026
 
 **Sauvegarde**

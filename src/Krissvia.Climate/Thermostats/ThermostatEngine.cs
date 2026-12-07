@@ -110,6 +110,9 @@ public sealed class ThermostatEngine(
         /// <summary>Dernier ordre accepté sur les radiateurs ; null = inconnu, le prochain ordre part sans condition.</summary>
         public bool? RelaisConnu;
 
+        /// <summary>Instant du dernier ordre envoyé aux radiateurs : le rattrapage attend que l'état ait pu suivre.</summary>
+        public DateTimeOffset? DernierOrdre;
+
         public bool OuvertureVue;
         public DateTimeOffset? OuvertDepuis;
         public DateTimeOffset? FermeDepuis;
@@ -289,7 +292,7 @@ public sealed class ThermostatEngine(
             Arreter();
             rt.Integrale = 0;
             rt.EnInertie = false;
-            await PiloterAsync(t, rt, chauffer: false, ct);
+            await PiloterAsync(t, rt, chauffer: false, maintenant, ct);
             return Instantane(inconnus.Count > 0 ? ThermostatStatus.UnknownSwitch : ThermostatStatus.Off);
         }
 
@@ -325,7 +328,7 @@ public sealed class ThermostatEngine(
             {
                 Arreter();
                 rt.Integrale *= 0.8;   // dissipée : sinon elle relancerait une chauffe excessive à la reprise
-                await PiloterAsync(t, rt, chauffer: false, ct);
+                await PiloterAsync(t, rt, chauffer: false, maintenant, ct);
                 return Instantane(inconnus.Count > 0 ? ThermostatStatus.UnknownSwitch : ThermostatStatus.Coasting);
             }
         }
@@ -346,7 +349,7 @@ public sealed class ThermostatEngine(
         }
 
         var chauffer = rt.SecondesMarche > 0 && ecoule < TimeSpan.FromSeconds(rt.SecondesMarche);
-        await PiloterAsync(t, rt, chauffer, ct);
+        await PiloterAsync(t, rt, chauffer, maintenant, ct);
 
         Apprendre(t, rt, tint, exterieur ?? prevue, maintenant);
 
@@ -436,19 +439,41 @@ public sealed class ThermostatEngine(
     }
 
     /// <summary>
+    /// Délai laissé à un radiateur pour publier l'état qu'on vient de lui ordonner, avant de croire son état réel
+    /// plutôt que l'ordre : un Shelly interrogé toutes les 2 s, un relais Zigbee qui répond en une seconde.
+    /// </summary>
+    public static readonly TimeSpan DelaiDeRattrapage = TimeSpan.FromSeconds(30);
+
+    /// <summary>
     /// Envoie l'état voulu aux radiateurs s'il diffère du dernier ordre ACCEPTÉ (ou si celui-ci est inconnu).
     /// Seul un ordre accepté par tous les radiateurs devient l'état connu : sinon on renvoie au tick suivant.
     /// </summary>
-    private async Task PiloterAsync(ThermostatSettings t, Runtime rt, bool chauffer, CancellationToken ct)
+    /// <remarks>
+    /// Rattrapage : un ordre accepté n'est pas un relais qui a obéi. Si un radiateur publie un état contraire à
+    /// l'ordre accepté, <see cref="DelaiDeRattrapage"/> après celui-ci, l'ordre lui est renvoyé. Sans cela, un
+    /// radiateur coupé par un autre système (Gladys, décembre 2026), un ordre perdu en route ou un relais redémarré
+    /// restait éteint tant que le moteur voulait chauffer, indéfiniment à pleine puissance, l'écran affichant
+    /// « Chauffe ». Un radiateur muet ou indisponible ne dit rien de son relais : il n'est pas rattrapé.
+    /// </remarks>
+    private async Task PiloterAsync(ThermostatSettings t, Runtime rt, bool chauffer, DateTimeOffset maintenant, CancellationToken ct)
     {
-        if (rt.RelaisConnu == chauffer) return;
+        IReadOnlyList<string> cibles = t.SwitchEntityIds;
+        var origine = $"thermostat:{t.Id}";
+        if (rt.RelaisConnu == chauffer)
+        {
+            if (maintenant - rt.DernierOrdre < DelaiDeRattrapage) return;
+            cibles = t.SwitchEntityIds.Where(id => states.Get(id) is { Available: true } s && s.TryGetBool(out var allume) && allume != chauffer).ToList();
+            if (cibles.Count == 0) return;
+            origine += ":rattrapage";   // le journal des ordres dit qu'un radiateur n'avait pas suivi
+        }
 
         var commande = chauffer ? StandardCommands.TurnOn : StandardCommands.TurnOff;
-        var issues = await Task.WhenAll(t.SwitchEntityIds.Select(async id =>
+        rt.DernierOrdre = maintenant;
+        var issues = await Task.WhenAll(cibles.Select(async id =>
         {
             try
             {
-                return await commands.SendAsync(new EntityCommand(id, commande) { Origin = $"thermostat:{t.Id}" }, ct);
+                return await commands.SendAsync(new EntityCommand(id, commande) { Origin = origine }, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

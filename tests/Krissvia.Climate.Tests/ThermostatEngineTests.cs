@@ -447,6 +447,89 @@ public class ThermostatEngineTests
         Assert.Equal(2, b.Ordres(StandardCommands.TurnOn));   // un refusé, un accepté, puis plus rien
     }
 
+    // ── Rattrapage : l'état réel du radiateur contredit l'ordre accepté ──────
+
+    private static void PublierRadiateur(Banc b, bool allume, bool disponible = true) =>
+        b.Etats.Set(Radiateur, allume, b.Horloge.GetUtcNow(), disponible);
+
+    [Fact]
+    public async Task Un_radiateur_coupe_par_un_autre_systeme_est_rallume()
+    {
+        // Le cas du Salon (décembre 2026) : à pleine puissance, le moteur ne bascule jamais. Coupé par Gladys, le
+        // radiateur restait éteint indéfiniment, l'écran affichant « Chauffe ».
+        var b = new Banc();
+        b.Mesurer(15);
+        await b.DemarrerAsync(Banc.Salon());
+        PublierRadiateur(b, allume: true);
+        await b.AvancerAsync(TimeSpan.FromMinutes(1));
+
+        PublierRadiateur(b, allume: false);
+        var s = await b.AvancerAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(2, b.Ordres(StandardCommands.TurnOn));
+        Assert.True(s.Heating);
+    }
+
+    [Fact]
+    public async Task L_etat_du_radiateur_a_le_temps_de_suivre_l_ordre_avant_le_rattrapage()
+    {
+        var b = new Banc();
+        b.Mesurer(15);
+        PublierRadiateur(b, allume: false);   // l'état d'avant l'ordre, pas encore republié
+        await b.DemarrerAsync(Banc.Salon());
+
+        await b.AvancerAsync(ThermostatEngine.DelaiDeRattrapage - TimeSpan.FromSeconds(10));
+        Assert.Equal(1, b.Ordres(StandardCommands.TurnOn));
+
+        // L'ordre s'est perdu en route : passé le délai, il est renvoyé.
+        await b.AvancerAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, b.Ordres(StandardCommands.TurnOn));
+    }
+
+    [Fact]
+    public async Task Un_radiateur_qui_ne_suit_toujours_pas_est_relance_au_plus_une_fois_par_delai()
+    {
+        var b = new Banc();
+        b.Mesurer(15);
+        PublierRadiateur(b, allume: false);
+        await b.DemarrerAsync(Banc.Salon());
+
+        await b.AvancerAsync(TimeSpan.FromMinutes(2));
+
+        // L'ordre initial, puis un renvoi toutes les 30 s : le relais n'est pas mitraillé à chaque tick.
+        Assert.Equal(5, b.Ordres(StandardCommands.TurnOn));
+    }
+
+    [Fact]
+    public async Task Un_radiateur_allume_a_la_main_pendant_l_arret_est_recoupe()
+    {
+        var b = new Banc();
+        b.Mesurer(22);   // au-dessus de la consigne : inertie, le moteur coupe
+        await b.DemarrerAsync(Banc.Salon());
+        PublierRadiateur(b, allume: false);
+        await b.AvancerAsync(TimeSpan.FromMinutes(1));
+
+        PublierRadiateur(b, allume: true);
+        await b.AvancerAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(2, b.Ordres(StandardCommands.TurnOff));
+        Assert.Equal(0, b.Ordres(StandardCommands.TurnOn));
+    }
+
+    [Fact]
+    public async Task Un_radiateur_indisponible_ou_muet_n_est_pas_rattrape()
+    {
+        var b = new Banc();
+        b.Mesurer(15);
+        await b.DemarrerAsync(Banc.Salon());   // aucun état publié : rien ne contredit l'ordre
+        await b.AvancerAsync(TimeSpan.FromMinutes(1));
+
+        PublierRadiateur(b, allume: false, disponible: false);   // dernière valeur connue d'un relais injoignable
+        await b.AvancerAsync(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(1, b.Ordres(StandardCommands.TurnOn));
+    }
+
     [Fact]
     public async Task Le_mode_Off_coupe_et_remet_l_integrale_a_zero()
     {
