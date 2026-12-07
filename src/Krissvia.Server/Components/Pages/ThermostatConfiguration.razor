@@ -166,8 +166,8 @@ else if (_m is not null && _planning is not null)
                 </MudGrid>
                 <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mt-4 mb-2">Terme intégral (élimine l'écart résiduel)</MudText>
                 <MudGrid>
-                    <MudItem xs="12" sm="6"><MudNumericField @bind-Value="_m.Kint" Label="Coefficient Kint" Step="0.005" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="0,02 recommandé (0 = sans)" /></MudItem>
-                    <MudItem xs="12" sm="6"><MudNumericField @bind-Value="_m.IntegraleMax" Label="Limite de l'intégrale (°C·h)" Step="0.5" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Empêche l'emballement. 2 par défaut" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudNumericField @bind-Value="_m.Kint" Label="Coefficient Kint" Step="0.005" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="0,05 recommandé (0 = sans)" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudNumericField @bind-Value="_m.IntegraleMax" Label="Limite de l'intégrale (°C·h)" Step="0.5" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Plafonne la correction : 10 recommandé (avec Kint 0,05, jusqu'à 50 % de puissance)" /></MudItem>
                 </MudGrid>
                 <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mt-4 mb-2">Cycle</MudText>
                 <MudGrid>
