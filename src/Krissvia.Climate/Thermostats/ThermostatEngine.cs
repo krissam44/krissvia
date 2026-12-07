@@ -121,6 +121,13 @@ public sealed class ThermostatEngine(
         /// <summary>Fenêtre d'observation de la pente : début et ambiante au début (chauffe à pleine puissance).</summary>
         public DateTimeOffset? PenteDebut;
         public double PenteAmbiante;
+
+        /// <summary>Passage précédent du moteur : ce qui se dissipe avec le temps se dissipe au prorata, pas par tick.</summary>
+        public DateTimeOffset? DernierPassage;
+
+        /// <summary>Préchauffage engagé : début (heure locale) du créneau qu'il prépare, et la consigne de ce créneau.</summary>
+        public DateTime? PrechauffeJusqua;
+        public double PrechauffeCible;
     }
 
     public IReadOnlyCollection<ThermostatSnapshot> Snapshots => _instantanes.Values.OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
@@ -195,6 +202,8 @@ public sealed class ThermostatEngine(
     {
         var maintenant = clock.GetUtcNow();
         var heureLocale = clock.GetLocalNow().DateTime;
+        var depuisPassage = rt.DernierPassage is { } passage ? maintenant - passage : TimeSpan.Zero;
+        rt.DernierPassage = maintenant;
         // Absence : le mode d'absence remplace planning et mode manuel, pour les thermostats qui la suivent.
         var foyer = t.FollowAbsence ? absence?.Current : null;
         var absent = foyer is { Away: true };
@@ -307,7 +316,8 @@ public sealed class ThermostatEngine(
 
         // ── 5 bis. Préchauffage : la consigne de l'arrivée, ou celle du prochain créneau, assez tôt pour l'atteindre à
         // l'heure. Pas de créneau pendant l'absence : le planning ne s'applique pas à une maison vide.
-        var prechauffe = remontee ?? (absent || fenetreRepli ? null : Preheat.Target(t, tint, heureLocale, cible, PenteFenetre));
+        var prechauffe = remontee ?? (absent || fenetreRepli ? null : Prechauffage(t, rt, tint, heureLocale, cible, PenteFenetre));
+        if (remontee is not null || absent || fenetreRepli) rt.PrechauffeJusqua = null;
         if (prechauffe is { } cibleFuture) cible = cibleFuture;
 
         // ── 6. Inertie : double seuil, pour absorber l'inertie du radiateur ──
@@ -327,7 +337,9 @@ public sealed class ThermostatEngine(
             if (rt.EnInertie)
             {
                 Arreter();
-                rt.Integrale *= 0.8;   // dissipée : sinon elle relancerait une chauffe excessive à la reprise
+                // Dissipée de 20 % par cycle, au prorata du temps : sinon elle relancerait une chauffe excessive à la
+                // reprise. Appliqué par tick de 10 s, 0,8 vidait l'intégrale en deux minutes.
+                rt.Integrale *= Math.Pow(0.8, depuisPassage.TotalSeconds / t.Tpi.CycleSeconds);
                 await PiloterAsync(t, rt, chauffer: false, maintenant, ct);
                 return Instantane(inconnus.Count > 0 ? ThermostatStatus.UnknownSwitch : ThermostatStatus.Coasting);
             }
@@ -357,6 +369,38 @@ public sealed class ThermostatEngine(
             : rt.RelaisConnu == true ? ThermostatStatus.Heating
             : ThermostatStatus.Idle;
         return Instantane(inconnus.Count > 0 ? ThermostatStatus.UnknownSwitch : regime);
+    }
+
+    /// <summary>
+    /// Préchauffage avec maintien : une fois engagé, il tient jusqu'au début du créneau qu'il prépare. Recalculé à
+    /// chaque tick, il s'arrêtait dès que la pièce montait plus vite que la pente apprise (le temps requis passant
+    /// sous le temps restant) ou qu'elle frôlait la consigne à venir : la consigne retombait au créneau actuel, la
+    /// pièce refroidissait, puis le préchauffage repartait, en relançant le cycle à chaque bascule.
+    /// </summary>
+    /// <remarks>
+    /// Le maintien cesse si le créneau a commencé ou changé (planning modifié), si le préchauffage n'a plus lieu
+    /// d'être (planning suspendu, consigne ajustée à la main, préchauffage désactivé), ou si la consigne visée n'est
+    /// plus plus chaude que l'actuelle.
+    /// </remarks>
+    private static double? Prechauffage(ThermostatSettings t, Runtime rt, double ambiante, DateTime heureLocale, double cible,
+        Func<double, TimeSpan, double> penteFenetre)
+    {
+        if (Preheat.Target(t, ambiante, heureLocale, cible, penteFenetre) is { } future)
+        {
+            rt.PrechauffeJusqua = Preheat.NextChange(t.Schedule, heureLocale)?.Start;
+            rt.PrechauffeCible = future;
+            return future;
+        }
+
+        if (rt.PrechauffeJusqua is { } fin && heureLocale < fin &&
+            t.PreheatEnabled && t.ScheduleActive && t.TargetOverride is null &&
+            rt.PrechauffeCible > cible + 0.1 &&
+            // NextChange avance minute par minute depuis l'heure courante : le début trouvé flotte de quelques secondes.
+            Preheat.NextChange(t.Schedule, heureLocale) is { } prochain && Math.Abs((prochain.Start - fin).TotalMinutes) < 1.5)
+            return rt.PrechauffeCible;
+
+        rt.PrechauffeJusqua = null;
+        return null;
     }
 
     /// <summary>
