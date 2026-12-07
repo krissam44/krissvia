@@ -10,25 +10,37 @@ public readonly record struct TpiCycle(double Power, int OnSeconds, double Integ
 /// </summary>
 public static class Tpi
 {
+    /// <summary>Dépassement de consigne (°C) au-delà duquel l'intégrale est dissipée, et pas seulement décomptée.</summary>
+    public const double DepassementDissipe = 0.5;
+
     /// <param name="integrale">Intégrale avant ce cycle, en °C·h.</param>
     /// <param name="dureeEcoulee">Temps écoulé depuis le calcul précédent : l'erreur s'intègre au prorata.</param>
     public static TpiCycle ComputeCycle(
         TpiSettings p, double cible, double interieur, double? exterieur, double integrale, TimeSpan dureeEcoulee)
     {
         var erreur = cible - interieur;
+        var anticipation = exterieur is { } text && p.Ki > 0 ? p.Ki * (cible - text) : 0;
 
-        // Intégrale : erreur × durée, bornée (anti-emballement) ; au-dessus de la consigne on la dissipe de
-        // moitié à chaque cycle, sinon elle prolonge la chauffe après le dépassement.
+        // Intégrale : erreur × durée, bornée. C'est elle qui annule l'écart que laissent le proportionnel et
+        // l'anticipation quand Ki ne colle pas exactement aux déperditions de la pièce.
         if (p.Kint > 0)
         {
-            var heures = Math.Clamp(dureeEcoulee.TotalSeconds, 0, p.CycleSeconds) / 3600.0;
-            integrale = Math.Clamp(integrale + erreur * heures, -p.IntegralMax, p.IntegralMax);
-            if (erreur < 0) integrale *= 0.5;
+            var secondes = Math.Clamp(dureeEcoulee.TotalSeconds, 0, p.CycleSeconds);
+
+            // Anti-emballement par intégration conditionnelle : on n'accumule pas une erreur qui pousserait plus loin
+            // une puissance déjà saturée (pièce froide à 100 %, pièce chaude à 0 %). Sans cela, la montée en
+            // température gonflait l'intégrale, qui prolongeait ensuite la chauffe au-delà de la consigne.
+            var avant = p.Kp * erreur + anticipation + p.Kint * integrale;
+            var sature = (avant >= 1 && erreur > 0) || (avant <= 0 && erreur < 0);
+            if (!sature) integrale = Math.Clamp(integrale + erreur * secondes / 3600.0, -p.IntegralMax, p.IntegralMax);
+
+            // Nettement au-dessus de la consigne, on dissipe en plus de moitié par cycle, au prorata du temps. Autour
+            // de la consigne, l'erreur négative se soustrait normalement : l'intégrale y TIENT la puissance d'équilibre.
+            // La diviser par deux à chaque dixième de degré au-dessus, comme avant, l'empêchait de jamais s'établir.
+            if (erreur < -DepassementDissipe) integrale *= Math.Pow(0.5, secondes / p.CycleSeconds);
         }
 
-        var puissance = p.Kp * erreur + p.Kint * integrale;
-        if (exterieur is { } text && p.Ki > 0) puissance += p.Ki * (cible - text);
-        puissance = Math.Clamp(puissance, 0.0, 1.0);
+        var puissance = Math.Clamp(p.Kp * erreur + anticipation + p.Kint * integrale, 0.0, 1.0);
 
         var marche = (int)(puissance * p.CycleSeconds);
 

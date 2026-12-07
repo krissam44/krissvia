@@ -72,8 +72,13 @@ public sealed record TpiSettings
     /// <summary>Intégral, sur l'erreur cumulée en °C·h. 0 = régulateur proportionnel pur.</summary>
     public double Kint { get; init; } = 0.02;
 
-    /// <summary>Borne de l'intégrale (anti-emballement), en °C·h.</summary>
-    public double IntegralMax { get; init; } = 2.0;
+    /// <summary>
+    /// Borne de l'intégrale, en °C·h. 2 chez DomoMud : avec Kint = 0,02, l'intégrale n'apportait jamais plus de 4 %
+    /// de puissance (24 s par cycle, sous le minimum de marche), donc rien. L'emballement étant maintenant évité par
+    /// l'intégration conditionnelle (<see cref="Tpi"/>), la borne peut laisser l'intégrale corriger une anticipation
+    /// mal calée : 10, soit 20 % de puissance avec Kint = 0,02.
+    /// </summary>
+    public double IntegralMax { get; init; } = 10.0;
 
     public int CycleSeconds { get; init; } = 600;
 

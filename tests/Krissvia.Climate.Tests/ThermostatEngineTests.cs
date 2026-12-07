@@ -220,6 +220,42 @@ public class ThermostatEngineTests
     }
 
     [Fact]
+    public async Task Une_fois_engage_le_prechauffage_tient_jusqu_au_creneau()
+    {
+        // Engagé à 18,5 °C. La pièce monte plus vite que prévu : à 19,9 °C, recalculé, le préchauffage s'arrêterait
+        // (3 min requises, 25 restantes) et la consigne retomberait en Éco, pièce chaude, pour repartir plus tard.
+        var b = new Banc();
+        b.Mesurer(18.5);
+        await b.DemarrerAsync(Banc.Salon(AvecPlanning));
+
+        b.Mesurer(19.9);
+        var s = await b.AvancerAsync(TimeSpan.FromMinutes(5));
+
+        Assert.Equal(ThermostatStatus.Preheating, s.Status);
+        Assert.Equal(20, s.Target);
+
+        b.Mesurer(19.9);
+        s = await b.AvancerAsync(TimeSpan.FromMinutes(26));   // 12 h 31 : le créneau a commencé
+        Assert.Equal(ThermostatMode.Comfort, s.Mode);
+        Assert.NotEqual(ThermostatStatus.Preheating, s.Status);
+    }
+
+    [Fact]
+    public async Task Suspendre_le_planning_libere_le_prechauffage_engage()
+    {
+        var b = new Banc();
+        b.Mesurer(18.5);
+        await b.DemarrerAsync(Banc.Salon(AvecPlanning));
+
+        b.Mesurer(19.9);
+        await b.Moteur.ConfigureAsync([Banc.Salon(t => AvecPlanning(t) with { ScheduleActive = false, ManualMode = ThermostatMode.Eco })]);
+        var s = await b.AvancerAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(16.5, s.Target);
+        Assert.NotEqual(ThermostatStatus.Preheating, s.Status);
+    }
+
+    [Fact]
     public async Task Trop_tot_le_planning_suit_son_cours()
     {
         // 0,5 °C × 30 = 15 min, il en reste 30 : rien à faire encore, la consigne reste celle d'Éco.
@@ -534,7 +570,7 @@ public class ThermostatEngineTests
     public async Task Le_mode_Off_coupe_et_remet_l_integrale_a_zero()
     {
         var b = new Banc();
-        b.Mesurer(17);
+        b.Mesurer(19.5);   // 30 % : non saturé, l'intégrale s'accumule
         await b.DemarrerAsync(Banc.Salon());
         await b.AvancerAsync(TimeSpan.FromMinutes(12));
         Assert.True(b.Moteur.GetSnapshot("salon")!.Integral > 0);
