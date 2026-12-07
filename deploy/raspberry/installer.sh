@@ -148,6 +148,30 @@ if systemctl is-active --quiet domomud 2>/dev/null; then
     echo
 fi
 
+# ── Port 80 ───────────────────────────────────────────────────────────────────
+# krissvia.service écoute sur le 80 et le 12795. Krissvia est arrêté ici : si le 80 est pris, c'est par un autre
+# (DomoMud pendant la bascule), et Kestrel refuserait de démarrer. On ne garde alors que le 12795, par un ajout que
+# ce script retire de lui-même dès que le 80 est libre.
+AJOUT_PORT=/etc/systemd/system/krissvia.service.d/installer-port.conf
+if command -v ss >/dev/null && ss -Hltn 'sport = :80' | grep -q .; then
+    mkdir -p "$(dirname "$AJOUT_PORT")"
+    cat > "$AJOUT_PORT" <<'FIN'
+# Écrit par installer.sh : le port 80 était pris. Retiré à la prochaine installation si le 80 est libre.
+[Service]
+Environment=ASPNETCORE_URLS=http://0.0.0.0:12795
+FIN
+    echo "ATTENTION : le port 80 est déjà pris ($(ss -Hltnp 'sport = :80' | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | head -n 1)) ;"
+    echo "            Krissvia n'écoute que sur le 12795. Relancer ce script une fois le 80 libéré."
+    PORT=12795
+elif [ -f "$AJOUT_PORT" ] && grep -q '^# Écrit par installer.sh' "$AJOUT_PORT"; then
+    rm -f "$AJOUT_PORT"
+    rmdir "$(dirname "$AJOUT_PORT")" 2>/dev/null || true
+    PORT=80
+else
+    PORT=80
+fi
+systemctl daemon-reload
+
 # ── Démarrage ─────────────────────────────────────────────────────────────────
 info "Démarrage de krissvia"
 systemctl start krissvia
@@ -156,6 +180,7 @@ systemctl is-active --quiet krissvia || erreur "krissvia ne démarre pas : journ
 
 [ "$etait_actif" = oui ] && quoi="mis à jour" || quoi="installé"
 echo
-echo "Krissvia $quoi : http://$(hostname -I | awk '{print $1}'):12795"
+IP=$(hostname -I | awk '{print $1}')
+[ "$PORT" = 80 ] && echo "Krissvia $quoi : http://$IP/ (et http://$IP:12795)" || echo "Krissvia $quoi : http://$IP:12795"
 echo "Premier démarrage : le lien de création du compte est dans le journal :"
 echo "    journalctl -u krissvia --no-pager | grep installation"

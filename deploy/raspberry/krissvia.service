@@ -16,9 +16,14 @@ WorkingDirectory=/opt/krissvia/server
 ExecStart=/usr/bin/dotnet /opt/krissvia/server/Krissvia.Server.dll
 
 Environment=ASPNETCORE_ENVIRONMENT=Production
-# HTTP sur toutes les interfaces. Les plugins lancés par le cœur s'y connectent en ws://127.0.0.1:12795/plugins
-# (PluginSupervisorLifetime.AdresseLocale prend la première adresse http://) : ne pas passer en https seul.
-Environment=ASPNETCORE_URLS=http://0.0.0.0:12795
+# HTTP sur toutes les interfaces : le port 80 (http://<ip-du-pi>/), et le 12795 des premières versions pour l'appli
+# mobile et les favoris déjà réglés. Les plugins lancés par le cœur se connectent à la PREMIÈRE adresse http://
+# (PluginSupervisorLifetime.AdresseLocale), ramenée à 127.0.0.1 : ne pas passer en https seul.
+# Si le 80 est déjà pris au démarrage (DomoMud pendant la bascule), installer.sh ajoute krissvia.service.d/installer-port.conf
+# qui ne garde que le 12795 : sinon Kestrel refuserait de démarrer.
+Environment=ASPNETCORE_URLS=http://0.0.0.0:80;http://0.0.0.0:12795
+# Le port 80 est réservé à root : le droit de l'ouvrir, et seulement celui-là, pour l'utilisateur krissvia.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 # La base ; les clés des cookies (keys/), les données des plugins (plugins-data/) et les widgets locaux (widgets/)
 # vont dans le même dossier, qui doit donc être modifiable par krissvia (SQLite y écrit aussi -wal et -shm).
 Environment=Database__Path=/var/lib/krissvia/krissvia.db

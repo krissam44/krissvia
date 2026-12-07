@@ -69,14 +69,17 @@ public sealed record TpiSettings
     /// <summary>Feed-forward extérieur : puissance par °C entre la consigne et l'extérieur. 0 = sans.</summary>
     public double Ki { get; init; } = 0.01;
 
-    /// <summary>Intégral, sur l'erreur cumulée en °C·h. 0 = régulateur proportionnel pur.</summary>
-    public double Kint { get; init; } = 0.02;
+    /// <summary>
+    /// Intégral, sur l'erreur cumulée en °C·h. 0 = régulateur proportionnel pur. 0,02 chez DomoMud, trop faible pour corriger
+    /// quoi que ce soit ; 0,05 maintenant que l'intégration conditionnelle (<see cref="Tpi"/>) évite l'emballement.
+    /// </summary>
+    public double Kint { get; init; } = 0.05;
 
     /// <summary>
     /// Borne de l'intégrale, en °C·h. 2 chez DomoMud : avec Kint = 0,02, l'intégrale n'apportait jamais plus de 4 %
     /// de puissance (24 s par cycle, sous le minimum de marche), donc rien. L'emballement étant maintenant évité par
     /// l'intégration conditionnelle (<see cref="Tpi"/>), la borne peut laisser l'intégrale corriger une anticipation
-    /// mal calée : 10, soit 20 % de puissance avec Kint = 0,02.
+    /// mal calée : 10, soit 50 % de puissance avec Kint = 0,05.
     /// </summary>
     public double IntegralMax { get; init; } = 10.0;
 

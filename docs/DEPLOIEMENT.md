@@ -21,9 +21,12 @@ Le programme ne contient rien de propre à la machine : c'est ce qui permet de l
 reste est déjà rangé à côté de la base par le cœur (`Program.cs` : clés des cookies, données des plugins et
 widgets locaux suivent `Database:Path`).
 
-Le service écoute en HTTP sur le port **12795**, toutes interfaces (`http://<ip-du-pi>:12795`). DomoMud écoute sur
-le 80 : les deux peuvent tourner ensemble pendant la bascule (§ 7). Les plugins se connectent au cœur par
-`ws://127.0.0.1:12795/plugins` — l'adresse http d'écoute, ramenée à 127.0.0.1. Passer le cœur en https **seul**
+Le service écoute en HTTP sur le port **80** (`http://<ip-du-pi>/`) et sur le **12795** des premières versions
+(appli mobile et favoris déjà réglés), toutes interfaces. Le 80 est réservé à root : l'unité donne à `krissvia` le
+seul droit de l'ouvrir (`AmbientCapabilities=CAP_NET_BIND_SERVICE`). Si le 80 est déjà pris à l'installation
+(DomoMud pendant la bascule, § 7), `installer.sh` ajoute `/etc/systemd/system/krissvia.service.d/installer-port.conf`
+qui ne garde que le 12795, et le retire à l'installation suivante une fois le 80 libre. Les plugins se connectent
+au cœur par `ws://127.0.0.1:80/plugins` — la première adresse http d'écoute, ramenée à 127.0.0.1. Passer le cœur en https **seul**
 priverait les plugins de cette adresse ; un https se met devant (nginx), pas à la place.
 
 ## 2. Publier (sur le PC)
@@ -92,7 +95,8 @@ sudo /tmp/krissvia/raspberry/installer.sh
 5. crée `/etc/krissvia/krissvia.env` (600) avec une clé d'API tirée au hasard — seulement s'il n'existe pas ;
 6. installe `krissvia.service`, la sauvegarde (`/usr/local/bin/sauvegarde-krissvia.sh` + service + timer), et
    active le timer ;
-7. prévient si `websockets` manque, ou si DomoMud est en service (§ 7) ;
+7. prévient si `websockets` manque, ou si DomoMud est en service (§ 7) ; se replie sur le seul 12795 si le
+   port 80 est pris (§ 1) ;
 8. démarre Krissvia et vérifie qu'il tient.
 
 L'unité (`deploy/raspberry/krissvia.service`) :
@@ -101,7 +105,8 @@ L'unité (`deploy/raspberry/krissvia.service`) :
 User=krissvia
 WorkingDirectory=/opt/krissvia/server
 ExecStart=/usr/bin/dotnet /opt/krissvia/server/Krissvia.Server.dll
-Environment=ASPNETCORE_URLS=http://0.0.0.0:12795
+Environment=ASPNETCORE_URLS=http://0.0.0.0:80;http://0.0.0.0:12795
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 Environment=Database__Path=/var/lib/krissvia/krissvia.db
 Environment=Plugins__Directories__0=/opt/krissvia/plugins
 EnvironmentFile=/etc/krissvia/krissvia.env
@@ -118,7 +123,7 @@ Restart=always
    sudo journalctl -u krissvia --no-pager | grep installation
    ```
 
-   `Aucun compte. Créez le premier sur /installation?jeton=…` : ouvrir `http://<ip-du-pi>:12795/installation?jeton=…`.
+   `Aucun compte. Créez le premier sur /installation?jeton=…` : ouvrir `http://<ip-du-pi>/installation?jeton=…`.
    Le jeton change à chaque démarrage tant que le compte n'est pas créé.
 
 2. **Les plugins** (**Paramètres › Services**, `/parametres/services`). Tous ceux de l'archive sont listés, aucun ne
@@ -200,7 +205,8 @@ qu'il a commandé. Deux façons de faire, pas trois :
   automatisme qui commande un équipement**. Une fois satisfait, bascule franche comme ci-dessus.
 
 `installer.sh` affiche un avertissement tant que `domomud` est en service ; il ne l'arrête pas lui-même, c'est un
-choix qui vous revient.
+choix qui vous revient. Pendant la période d'observation, DomoMud garde le port 80 et Krissvia se contente du
+12795 ; après la bascule, relancer `installer.sh` pour que Krissvia reprenne le 80.
 
 DomoMud reste installé (`/opt/domomud`, sa base, ses sauvegardes) : en cas de besoin,
 `sudo systemctl disable --now krissvia` puis `sudo systemctl enable --now domomud` le remettent en service tel
