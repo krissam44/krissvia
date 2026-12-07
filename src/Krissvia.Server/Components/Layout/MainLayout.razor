@@ -18,6 +18,9 @@
             <MudText Typo="Typo.h6" Class="fil-page text-truncate ml-2 ml-sm-0">@courante.Label</MudText>
         }
         <MudSpacer />
+        <PersonnesBandeau />
+        <MudSpacer />
+        <PuissanceInstantanee />
 
         <MudTooltip Text="@(_sombre ? "Mode clair" : "Mode sombre")">
             <MudIconButton Icon="@(_sombre ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)" Color="Color.Inherit"

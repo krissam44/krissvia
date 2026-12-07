@@ -1,0 +1,32 @@
+@using Krissvia.Climate.Presence
+@implements IDisposable
+
+@* Les personnes du foyer dans la barre du haut : en couleur si présentes, grisées si absentes, grisées avec un « ? »
+   si on ne sait pas (Livebox injoignable). Un clic mène à la page Absence, où elles se configurent. *@
+@if (_etats.Count > 0)
+{
+    <div class="personnes-bandeau d-flex align-center mx-2">
+        @foreach (var p in _etats)
+        {
+            <MudTooltip Text="@Infobulle(p)" @key="p.Id">
+                <a href="/absence" class="personne @Classe(p)" aria-label="@Infobulle(p)">
+                    <AvatarPersonne Avatar="p.Avatar" Taille="34" Libelle="@p.Name" />
+                    @if (p.Presence == PersonPresence.Unknown)
+                    {
+                        <span class="personne-inconnue">?</span>
+                    }
+                </a>
+            </MudTooltip>
+        }
+    </div>
+}
+
+<style>
+    .personnes-bandeau { gap: 4px; }
+    .personnes-bandeau .personne { position: relative; display: inline-flex; line-height: 0; transition: filter .3s, opacity .3s; }
+    .personnes-bandeau .personne.absente, .personnes-bandeau .personne.inconnue { filter: grayscale(1); opacity: .45; }
+    .personnes-bandeau .personne-inconnue {
+        position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%;
+        background: var(--mud-palette-warning); color: #fff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center;
+    }
+</style>

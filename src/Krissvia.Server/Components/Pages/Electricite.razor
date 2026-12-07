@@ -18,6 +18,18 @@
                 Exporter (Excel)
             </MudButton>
         }
+        @if (_compteurs.Any(c => c.Puissance is not null))
+        {
+            <MudSelect T="string" Value="_choixBandeau" ValueChanged="ChangerBandeauAsync" Label="Puissance du bandeau" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Style="min-width: 220px; max-width: 260px" HelperText="Affichée en haut de chaque page">
+                <MudSelectItem T="string" Value="@Auto">Automatique (@(_compteurs.First(c => c.Puissance is not null).Nom))</MudSelectItem>
+                @foreach (var c in _compteurs.Where(c => c.Puissance is not null))
+                {
+                    <MudSelectItem T="string" Value="@c.Puissance!.EntityId">@c.Nom</MudSelectItem>
+                }
+                <MudSelectItem T="string" Value="@Aucune">Ne pas afficher</MudSelectItem>
+            </MudSelect>
+        }
         <MudNumericField T="double?" Value="_prix" ValueChanged="ChangerPrixAsync" Label="Prix du kWh (€ TTC)" Format="0.#####"
                          Variant="Variant.Outlined" Margin="Margin.Dense" Step="0.001" Min="0" Max="10" Clearable="true" Style="max-width: 200px"
                          HelperText="Pour le coût du jour ; vide : pas de coût" />

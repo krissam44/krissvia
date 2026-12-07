@@ -4,6 +4,19 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.8.0 — 07/12/2026
+
+**Bandeau**
+- Puissance instantanée en haut de chaque page (« Puissance instantanée : 3 945 W », un éclair sur mobile), relue
+  toutes les 2 s ; un clic ouvre la page Électricité. Le compteur affiché se choisit dans cette page (« Puissance du
+  bandeau ») : le premier compteur par défaut, un autre, ou rien.
+- Les personnes de la maison en avatars (homme ou femme), en couleur si présentes, en gris si parties, en gris avec
+  un « ? » si on ne sait pas (appareil injoignable). L'infobulle dit depuis quand ; un clic ouvre la page Absence.
+
+**Absence**
+- Carte « Personnes » : nom, avatar et appareils de chacun (son smartphone, suivi par la Livebox). Présente dès
+  qu'un de ses appareils l'est ; partie seulement quand tous le sont. `GET /api/absence` donne aussi leur état.
+
 ## 1.7.1 — 07/12/2026
 
 **Thermostats**

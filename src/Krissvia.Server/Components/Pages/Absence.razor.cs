@@ -16,6 +16,11 @@ public partial class Absence
     [Inject] private ThermostatService Thermostats { get; set; } = default!;
     [Inject] private TimeProvider Horloge { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
+    [Inject] private PersonService Personnes { get; set; } = default!;
+    [Inject] private IDialogService Dialogues { get; set; } = default!;
+    [Inject] private Krissvia.Core.Registry.IEntityRegistry Registre { get; set; } = default!;
+
+    private Dictionary<string, string> _nomsAppareils = new(StringComparer.Ordinal);
 
     private DateTime? _departJour;
     private TimeSpan? _departHeure;
@@ -36,8 +41,12 @@ public partial class Absence
         _ => "Détection de présence.",
     };
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        await Personnes.LoadAsync();
+        await LireNomsAppareilsAsync();
+        Personnes.Changed += Rafraichir;
+
         // Le formulaire reprend la période enregistrée, sinon propose demain matin → dans une semaine au soir.
         var local = Horloge.GetLocalNow().DateTime;
         if (Absences.Period is { } p)
@@ -71,6 +80,45 @@ public partial class Absence
     }
 
     private void Rafraichir() => _ = InvokeAsync(StateHasChanged);
+
+    // ── Personnes ────────────────────────────────────────────────────────────
+
+    private async Task LireNomsAppareilsAsync() =>
+        _nomsAppareils = (await Registre.ListAsync()).ToDictionary(e => e.EntityId,
+            e => e.DisplayName.EndsWith(" Présence", StringComparison.OrdinalIgnoreCase) ? e.DisplayName[..^" Présence".Length] : e.DisplayName,
+            StringComparer.Ordinal);
+
+    private string NomAppareil(string entityId) => _nomsAppareils.GetValueOrDefault(entityId, entityId);
+
+    private string EtatPersonne(PersonState? etat) => etat switch
+    {
+        { Presence: PersonPresence.Present, Since: { } d } => $"Présent·e depuis {Heure(d)}",
+        { Presence: PersonPresence.Present } => "Présent·e",
+        { Presence: PersonPresence.Away, Since: { } d } => $"Absent·e depuis {Heure(d)}",
+        { Presence: PersonPresence.Away } => "Absent·e",
+        _ => "Présence inconnue",
+    };
+
+    private Task AjouterPersonneAsync() => OuvrirPersonneAsync(null, "Ajouter une personne");
+
+    private Task ModifierPersonneAsync(Person p) => OuvrirPersonneAsync(p, $"Modifier {p.Name}");
+
+    private async Task OuvrirPersonneAsync(Person? p, string titre)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        var parametres = new DialogParameters<PersonneDialog> { { d => d.Personne, p } };
+        var dialogue = await Dialogues.ShowAsync<PersonneDialog>(titre, parametres, options);
+        if (await dialogue.Result is { Canceled: false }) await LireNomsAppareilsAsync();
+    }
+
+    private async Task SupprimerPersonneAsync(Person p)
+    {
+        var confirme = await Dialogues.ShowMessageBoxAsync("Supprimer", $"Supprimer {p.Name} ? Son avatar disparaît de la barre du haut.",
+            yesText: "Supprimer", cancelText: "Annuler");
+        if (confirme != true) return;
+        await Personnes.DeleteAsync(p.Id);
+        Snackbar.Add($"{p.Name} supprimé·e.", Severity.Info);
+    }
 
     private string Forcage => Absences.Forced switch { true => "absent", false => "present", null => "auto" };
 
@@ -125,6 +173,7 @@ public partial class Absence
     public void Dispose()
     {
         Absences.Changed -= Rafraichir;
+        Personnes.Changed -= Rafraichir;
         _arret?.Cancel();
         _arret?.Dispose();
     }

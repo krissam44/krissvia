@@ -120,8 +120,8 @@ internal static class PublicApi
     {
         var groupe = api.MapGroup("/absence");
 
-        groupe.MapGet("/", (AbsenceService absence, HomePresence presence) =>
-            Json(new { state = absence.Current, period = absence.Period, forced = absence.Forced, presence = presence.Current }));
+        groupe.MapGet("/", (AbsenceService absence, HomePresence presence, PersonService personnes) =>
+            Json(new { state = absence.Current, period = absence.Period, forced = absence.Forced, presence = presence.Current, persons = personnes.States }));
 
         groupe.MapPut("/period", async (HttpRequest requete, AbsenceService absence, CancellationToken ct) =>
         {

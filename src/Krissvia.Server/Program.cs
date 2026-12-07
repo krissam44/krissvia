@@ -104,6 +104,7 @@ builder.Services.AddSingleton<LoadSheddingAlerts>();   // épisode, coupure non 
 builder.Services.AddSingleton<Krissvia.Climate.Presence.HomePresence>();   // présence du foyer (capteurs « presence »)
 // Absence : période programmée et forçage, combinés à la présence ; les thermostats qui la suivent la lisent.
 builder.Services.AddSingleton<Krissvia.Climate.Presence.AbsenceService>();
+builder.Services.AddSingleton<Krissvia.Climate.Presence.PersonService>();   // personnes du foyer, suivies par leurs appareils
 builder.Services.AddSingleton<Krissvia.Climate.Presence.IHomeAbsence>(sp => sp.GetRequiredService<Krissvia.Climate.Presence.AbsenceService>());
 builder.Services.AddSingleton<Krissvia.Core.Overview.RoomAverageEntities>();   // moyennes par pièce, sondes à part entière
 builder.Services.AddSingleton<Krissvia.Server.ActuatorSources>();   // ce qui pilote chaque interrupteur : écran Actionneurs et /api/actuators
@@ -156,6 +157,7 @@ builder.Services.AddSingleton<IPluginSettingsProvider>(sp => sp.GetRequiredServi
 builder.Services.AddSingleton<IEntityReferenceSource, ClimateEntityReferences>();
 builder.Services.AddSingleton<EntityRemoval>();
 builder.Services.AddSingleton<Krissvia.Core.History.ElectricityPrice>();
+builder.Services.AddSingleton<Krissvia.Server.Components.Layout.PuissanceBandeauService>();   // puissance instantanée du bandeau
 builder.Services.AddSingleton<IEntityReferenceSource, PluginSettingsReferences>();
 builder.Services.AddSingleton<SharedBrokerService>();   // le broker MQTT commun (pastille de la barre du haut)
 builder.Services.AddSingleton<PluginSupervisor>();
