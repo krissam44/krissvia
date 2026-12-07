@@ -1,0 +1,48 @@
+@using Krissvia.Climate.Presence
+@using Krissvia.Server.Components.Layout
+
+<MudDialog>
+    <DialogContent>
+        @if (_erreur is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_erreur</MudAlert>
+        }
+
+        <MudTextField @bind-Value="_nom" Label="Nom" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="40" Required="true" Immediate="true" />
+
+        <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mt-3 mb-1">Avatar</MudText>
+        <div class="d-flex gap-3">
+            @foreach (var a in Enum.GetValues<PersonAvatar>())
+            {
+                <button type="button" class="avatar-choix @(a == _avatar ? "choisi" : "")" @onclick="() => _avatar = a"
+                        aria-pressed="@(a == _avatar ? "true" : "false")" aria-label="@Libelle(a)">
+                    <AvatarPersonne Avatar="a" Taille="48" Libelle="@Libelle(a)" />
+                </button>
+            }
+        </div>
+
+        <MudSelect T="string" Label="Appareils" MultiSelection="true" @bind-SelectedValues="_appareils" Variant="Variant.Outlined"
+                   Margin="Margin.Dense" Class="mt-3" HelperText="Son smartphone, vu par la Livebox : présent·e dès qu'un appareil l'est"
+                   MultiSelectionTextFunc="@(v => string.Join(", ", v.Select(NomAppareil)))">
+            @foreach (var e in _capteurs)
+            {
+                <MudSelectItem T="string" Value="@e.EntityId">@NomAppareil(e.EntityId)</MudSelectItem>
+            }
+        </MudSelect>
+        @if (_capteurs.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
+                Aucun appareil suivi : cochez « Suivi » dans la carte « Appareils du réseau » (plugin Livebox).
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialogue.Cancel()">Annuler</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnregistrerAsync" Disabled="@(_occupe || string.IsNullOrWhiteSpace(_nom))">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .avatar-choix { border: 2px solid transparent; border-radius: 50%; padding: 4px; background: none; cursor: pointer; line-height: 0; }
+    .avatar-choix.choisi { border-color: var(--mud-palette-primary); }
+</style>

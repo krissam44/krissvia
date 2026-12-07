@@ -1,5 +1,6 @@
 @page "/absence"
 @using Krissvia.Climate.Presence
+@using Krissvia.Server.Components.Layout
 @implements IDisposable
 
 <PageTitle>Absence · Krissvia</PageTitle>
@@ -101,6 +102,54 @@
                                OnClick="SupprimerAsync">Supprimer</MudButton>
                 }
             </MudStack>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12">
+        <MudPaper Elevation="1" Class="pa-4 rounded-lg">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+                <MudText Typo="Typo.h6">Personnes</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonAdd"
+                           OnClick="AjouterPersonneAsync">Ajouter</MudButton>
+            </MudStack>
+            @if (Personnes.List().Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Aucune personne. Associez à chacune son smartphone : son avatar apparaît dans la barre du haut, en couleur
+                    quand elle est là, grisé quand elle est partie.
+                </MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var p in Personnes.List())
+                        {
+                            var etat = Personnes.States.FirstOrDefault(s => s.Id == p.Id);
+                            <tr @key="p.Id">
+                                <td style="width: 48px"><AvatarPersonne Avatar="p.Avatar" Taille="32" Libelle="@p.Name"
+                                                                         Style="@(etat?.Presence == PersonPresence.Present ? null : "filter: grayscale(1); opacity: .45")" /></td>
+                                <td><b>@p.Name</b><br /><span class="mud-text-secondary">@EtatPersonne(etat)</span></td>
+                                <td>
+                                    @if (p.DeviceEntityIds.Count == 0)
+                                    {
+                                        <span class="mud-text-secondary">Aucun appareil associé</span>
+                                    }
+                                    @foreach (var id in p.DeviceEntityIds)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Smartphone">@NomAppareil(id)</MudChip>
+                                    }
+                                </td>
+                                <td style="width: 96px; text-align: right">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@($"Modifier {p.Name}")" OnClick="() => ModifierPersonneAsync(p)" />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="@($"Supprimer {p.Name}")" OnClick="() => SupprimerPersonneAsync(p)" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
         </MudPaper>
     </MudItem>
 

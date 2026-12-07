@@ -1,0 +1,19 @@
+@implements IDisposable
+
+@* La puissance instantanée dans la barre du haut ; un clic ouvre l'écran Électricité. Sur un téléphone, la valeur
+   seule, avec l'éclair. *@
+@if (_entite is not null)
+{
+    <MudTooltip Text="@Infobulle">
+        <a href="/electricite" class="puissance-bandeau d-flex align-center mx-2" aria-label="@($"Puissance instantanée : {Valeur}")">
+            <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Small" Class="d-md-none" Style="color:#ffb300" />
+            <span class="d-none d-md-inline mr-1">Puissance instantanée :</span>
+            <span class="puissance-valeur">@Valeur</span>
+        </a>
+    </MudTooltip>
+}
+
+<style>
+    .puissance-bandeau { color: inherit; text-decoration: none; font-weight: 600; white-space: nowrap; }
+    .puissance-bandeau .puissance-valeur { font-variant-numeric: tabular-nums; }
+</style>

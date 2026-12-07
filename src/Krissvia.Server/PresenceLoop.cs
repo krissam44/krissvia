@@ -4,9 +4,10 @@ namespace Krissvia.Server;
 
 /// <summary>
 /// Présence du foyer recalculée toutes les 10 s, comme le tick des thermostats, puis transmise à l'absence (départ
-/// constaté, retour anticipé, fin de période). Le journal ne note que les bascules.
+/// constaté, retour anticipé, fin de période), et présence de chaque personne (bandeau). Le journal ne note que les
+/// bascules.
 /// </summary>
-internal sealed partial class PresenceLoop(HomePresence presence, AbsenceService absence, TimeProvider clock, ILogger<PresenceLoop> logger) : BackgroundService
+internal sealed partial class PresenceLoop(HomePresence presence, AbsenceService absence, PersonService personnes, TimeProvider clock, ILogger<PresenceLoop> logger) : BackgroundService
 {
     private static readonly TimeSpan Periode = TimeSpan.FromSeconds(10);
     private HomePresenceState? _precedent;
@@ -43,6 +44,8 @@ internal sealed partial class PresenceLoop(HomePresence presence, AbsenceService
                     {
                         PeriodeTerminee(logger, fini.Return.ToLocalTime());
                     }
+
+                    await personnes.UpdateAsync(stoppingToken);
 
                     if (_absence is { } a && a != absence.Current)
                         AbsenceChange(logger, absence.Current.Away ? "vide" : "occupée", absence.Current.Source);
