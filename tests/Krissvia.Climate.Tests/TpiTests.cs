@@ -73,16 +73,63 @@ public class TpiTests
     [Fact]
     public void L_integrale_est_bornee()
     {
-        var cycle = Tpi.ComputeCycle(Defaut, 20, 10, null, integrale: 1.95, TimeSpan.FromMinutes(10));
+        var reglages = new TpiSettings { Kp = 0.01, Ki = 0, Kint = 0.02, IntegralMax = 2 };   // jamais saturé
+
+        var cycle = Tpi.ComputeCycle(reglages, 20, 19, null, integrale: 1.95, TimeSpan.FromMinutes(10));
 
         Assert.Equal(2.0, cycle.Integral);
     }
 
     [Fact]
-    public void Au_dessus_de_la_consigne_l_integrale_se_dissipe()
+    public void A_pleine_puissance_l_integrale_ne_s_accumule_pas()
     {
-        var cycle = Tpi.ComputeCycle(Defaut, 20, 20.5, null, integrale: 1.0, TimeSpan.FromMinutes(6));
+        // Pièce froide : 100 % de toute façon. Accumuler ici ferait dépasser la consigne une fois atteinte.
+        var cycle = Tpi.ComputeCycle(Defaut, 20, 15, null, integrale: 0.3, TimeSpan.FromMinutes(10));
 
-        Assert.Equal((1.0 - 0.5 * 0.1) * 0.5, cycle.Integral, 6);
+        Assert.Equal(1.0, cycle.Power);
+        Assert.Equal(0.3, cycle.Integral, 6);
+    }
+
+    [Fact]
+    public void Juste_au_dessus_de_la_consigne_l_integrale_est_decomptee_pas_divisee()
+    {
+        // L'intégrale tient la puissance d'équilibre : 0,2 °C au-dessus pendant 6 min la réduit de 0,02 °C·h, pas de moitié.
+        var reglages = Defaut with { Ki = 0.02, Kint = 0.05 };
+        var cycle = Tpi.ComputeCycle(reglages, 20, 20.2, exterieur: 5, integrale: 4.0, TimeSpan.FromMinutes(6));
+
+        Assert.Equal(4.0 - 0.2 * 0.1, cycle.Integral, 6);
+        Assert.True(cycle.Power > 0);
+    }
+
+    [Fact]
+    public void Nettement_au_dessus_de_la_consigne_l_integrale_se_dissipe_au_prorata_du_temps()
+    {
+        // 1 °C au-dessus, puissance nulle : rien n'est décompté (saturé), mais l'intégrale perd moitié par cycle.
+        var cycle = Tpi.ComputeCycle(Defaut, 20, 21, null, integrale: 1.0, TimeSpan.FromMinutes(5));
+
+        Assert.Equal(Math.Pow(0.5, 0.5), cycle.Integral, 6);
+    }
+
+    [Fact]
+    public void L_integrale_annule_l_ecart_que_laisse_une_anticipation_sous_estimee()
+    {
+        // Pièce qui demande 40 % de puissance pour tenir 20 °C par 5 °C dehors ; Ki = 0,01 n'en anticipe que 15 %.
+        // Modèle simple : chaque cycle, la pièce gagne (puissance − 40 %) × 2 °C. Sans intégrale, elle se cale environ
+        // 0,4 °C sous la consigne ; avec, l'écart se résorbe.
+        static double Equilibre(TpiSettings p)
+        {
+            double t = 20, integrale = 0;
+            for (var i = 0; i < 6 * 24 * 7; i++)
+            {
+                var cycle = Tpi.ComputeCycle(p, 20, t, 5, integrale, TimeSpan.FromMinutes(10));
+                integrale = cycle.Integral;
+                t += (cycle.Power - 0.4) * 2 * 10 / 60.0;
+            }
+
+            return t;
+        }
+
+        Assert.True(20 - Equilibre(Defaut with { Kint = 0, MinOnSeconds = 0 }) > 0.3);
+        Assert.True(Math.Abs(20 - Equilibre(Defaut with { Kint = 0.05, MinOnSeconds = 0 })) < 0.05);
     }
 }

@@ -4,6 +4,19 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.8.1 — 07/12/2026
+
+**Thermostats** (régulation)
+- L'intégrale corrige enfin l'écart que laissent le proportionnel et l'anticipation extérieure : elle n'est plus
+  divisée par deux à chaque dixième de degré au-dessus de la consigne (seulement au-delà de 0,5 °C, au prorata du
+  temps), et elle ne s'accumule plus pendant une saturation (pièce froide à 100 %, pièce chaude à 0 %), ce qui évite
+  le dépassement après une montée. Sa borne par défaut passe de 2 à 10 °C·h (avec Kint = 0,02, elle plafonnait à 4 %
+  de puissance, sous le minimum de marche). Les thermostats existants gardent leurs réglages : pour en profiter, régler
+  Kint à 0,05 et la borne à 10 dans leur configuration.
+- En inertie, l'intégrale se dissipe de 20 % par cycle au prorata du temps (elle perdait 20 % toutes les 10 s).
+- Le préchauffage engagé tient jusqu'au créneau : il ne s'interrompt plus quand la pièce monte plus vite que prévu,
+  ce qui faisait retomber la consigne en Éco puis repartir le préchauffage.
+
 ## 1.8.0 — 07/12/2026
 
 **Bandeau**
