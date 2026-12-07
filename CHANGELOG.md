@@ -4,6 +4,13 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.8.2 — 07/12/2026
+
+**Déploiement**
+- Krissvia écoute sur le port 80 : `http://<ip-du-pi>/` suffit. Le 12795 reste ouvert pour l'appli mobile et les
+  favoris déjà réglés. Si le 80 est pris à l'installation (DomoMud encore en service), l'installateur prévient et
+  ne garde que le 12795 jusqu'à l'installation suivante.
+
 ## 1.8.1 — 07/12/2026
 
 **Thermostats** (régulation)
