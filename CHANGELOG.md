@@ -12,8 +12,10 @@ une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6
   ne garde que le 12795 jusqu'à l'installation suivante.
 
 **Thermostats**
-- Configuration : les textes d'aide du terme intégral suivent la 1.8.1 (Kint 0,05 et limite 10 recommandés ; ils
-  disaient encore 0,02 et « 2 par défaut »).
+- Un nouveau thermostat démarre avec Kint à 0,05 (au lieu de 0,02), la valeur recommandée depuis la 1.8.1. Les
+  thermostats existants gardent la leur.
+- Configuration : les textes d'aide du terme intégral suivent (Kint 0,05 et limite 10 recommandés ; ils disaient
+  encore 0,02 et « 2 par défaut »).
 
 ## 1.8.1 — 07/12/2026
 
