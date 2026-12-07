@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="MudBlazor" />
   </ItemGroup>
 
 </Project>
