@@ -12,4 +12,8 @@
     <InternalsVisibleTo Include="Krissvia.Mobile.Client.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+
 </Project>
