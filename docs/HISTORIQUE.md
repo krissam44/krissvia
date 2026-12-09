@@ -117,9 +117,10 @@ et la puissance le sont déjà à la minute (§2), puis heure par heure sans lim
 - **Exporter (Excel)**, en haut de l'écran : un classeur avec tous les compteurs, jour par jour et semaine par semaine,
   depuis le premier relevé, pour ses propres statistiques (tableau croisé, graphiques). Détail des colonnes : `API.md`,
   § Énergie.
+- **Widget « Consommation électrique »** (09/12/2026) : l'histogramme d'un index sur le tableau de bord, par heure
+  d'un jour, par jour d'un mois ou par mois d'une année, en kWh ou en euros (`EnergyPeriods`, même calcul des hausses
+  que les jours ; `GET /api/entities/{id}/energy`). Une barre de l'année ouvre son mois, une barre du mois son jour.
 
 ## 7. Pas encore
 
-- Consommation par jour d'un compteur (index croissant) : se déduira des heures (`last` de chaque heure), à écrire
-  avec l'écran Électricité.
 - Widgets Blazor : `WidgetContext` n'a pas encore d'équivalent de `kv.history`.

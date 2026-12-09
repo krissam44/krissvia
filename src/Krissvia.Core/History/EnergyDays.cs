@@ -26,15 +26,10 @@ public static class EnergyDays
         TimeZoneInfo zone, DateOnly first, DateOnly last)
     {
         var conso = new Dictionary<DateOnly, double>();
-        double? precedent = null;
-        foreach (var h in index.Where(h => h.Last is not null).OrderBy(h => h.Hour))
+        foreach (var (heure, hausse) in Increases(index))
         {
-            var valeur = h.Last!.Value;
-            var hausse = precedent is { } p ? valeur - p : valeur - (h.Min ?? valeur);
-            if (hausse < 0) hausse = valeur;   // remis à zéro : il est reparti de 0
-            var jour = Jour(h.Hour, zone);
+            var jour = Jour(heure, zone);
             conso[jour] = conso.GetValueOrDefault(jour) + hausse;
-            precedent = valeur;
         }
 
         var pointes = power.Where(h => h.Max is not null)
@@ -45,6 +40,24 @@ public static class EnergyDays
         for (var d = first; d <= last; d = d.AddDays(1))
             jours.Add(new EnergyDay(d, conso.TryGetValue(d, out var k) ? k : null, pointes.TryGetValue(d, out var m) ? m : null));
         return jours;
+    }
+
+    /// <summary>
+    /// Ce que l'index a monté à chaque heure connue, dans l'ordre : la hausse depuis l'heure précédente (la première
+    /// compte sa propre montée), une baisse étant lue comme une remise à zéro. Base des jours et de
+    /// <see cref="EnergyPeriods"/>.
+    /// </summary>
+    public static IEnumerable<(DateTimeOffset Hour, double Kwh)> Increases(IReadOnlyList<HistoryBucket> index)
+    {
+        double? precedent = null;
+        foreach (var h in index.Where(h => h.Last is not null).OrderBy(h => h.Hour))
+        {
+            var valeur = h.Last!.Value;
+            var hausse = precedent is { } p ? valeur - p : valeur - (h.Min ?? valeur);
+            if (hausse < 0) hausse = valeur;   // remis à zéro : il est reparti de 0
+            precedent = valeur;
+            yield return (h.Hour, hausse);
+        }
     }
 
     /// <summary>Minuit local d'un jour, en instant : le début de la journée pour le compteur.</summary>

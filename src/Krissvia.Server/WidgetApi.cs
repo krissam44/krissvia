@@ -186,6 +186,7 @@ internal static class WidgetApi
         w.Manifest.Slots,
         w.Manifest.Size,
         w.Manifest.Settings,
+        w.Manifest.Automatic,
         w.Origin,
     };
 

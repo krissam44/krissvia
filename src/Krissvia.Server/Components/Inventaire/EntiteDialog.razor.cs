@@ -56,7 +56,7 @@ public partial class EntiteDialog
         // l'automatique plutôt que d'afficher une valeur absente de la liste.
         var catalogue = Widgets.Load();
         _compatibles = WidgetCatalog.ChoosableFor(catalogue, Entite);
-        var meilleur = WidgetCatalog.CompatibleWith(catalogue, Entite).FirstOrDefault();
+        var meilleur = WidgetCatalog.BestFor(catalogue, Entite);
         LibelleAutomatique = meilleur is null ? "Automatique" : $"Automatique — {meilleur.Manifest.Name}";
         _widget = Entite.Widget is { } choix && _compatibles.Any(w => w.Manifest.Id == choix) ? choix : Automatique;
     }

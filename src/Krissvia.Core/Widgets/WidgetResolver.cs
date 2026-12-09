@@ -36,7 +36,7 @@ public static class WidgetResolver
     public static CatalogWidget? ChooseFor(RegisteredEntity entity, WidgetCatalogSnapshot catalog) =>
         entity.Widget is { } choix && catalog.Find(choix) is { } widget && WidgetCatalog.Score(widget.Manifest.Slots[0], entity, ignoreUsage: true) >= 0
             ? widget
-            : WidgetCatalog.CompatibleWith(catalog, entity).FirstOrDefault();
+            : WidgetCatalog.BestFor(catalog, entity);
 
     /// <summary>
     /// Lie l'entité au slot principal et chaque slot secondaire à une entité du même appareil qui lui convient (la
