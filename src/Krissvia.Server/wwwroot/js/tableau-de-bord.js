@@ -213,6 +213,21 @@ function hoteDeCarte(carte, liens) {
             if (!reponse.ok) throw new Error(corps.error ?? `historique indisponible (${reponse.status})`);
             return corps.points.map(pt => ({ value: pt.v, measured_at: pt.t, min: pt.min, max: pt.max }));
         },
+        /**
+         * La consommation d'un slot index d'énergie (kWh) : `period` "day" (par heure), "month" (par jour) ou "year"
+         * (par mois), `date` « AAAA-MM-JJ » dans la période. Rend `{ total_kwh, total_cost, price_per_kwh, current,
+         * buckets: [{ start, kwh, cost }] }` ; une barre sans mesure vaut null (API.md, « Énergie »).
+         */
+        async energy(slot, period, date) {
+            const id = liens[slot];
+            if (!id) throw new Error(`slot « ${slot} » non lié`);
+            const p = new URLSearchParams({ period });
+            if (date) p.set("date", date);
+            const reponse = await fetch(`/api/entities/${encodeURIComponent(id)}/energy?${p}`);
+            const corps = await reponse.json();
+            if (!reponse.ok) throw new Error(corps.error ?? `consommation indisponible (${reponse.status})`);
+            return corps;
+        },
         openEntity(slot) {
             if (liens[slot]) location.href = "/entites";
         },

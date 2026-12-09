@@ -193,6 +193,15 @@ au, jours mesurés, kWh, moyenne par jour mesuré, coût, remarque). Format « l
 s'en fasse directement ; nombres et dates sont de vraies valeurs, un jour sans mesure a sa ligne avec une case vide
 (pas zéro). Écrit sans bibliothèque (`XlsxWorkbook`).
 
+`GET /api/entities/{id}/energy?period=day|month|year&date=AAAA-MM-JJ` : la consommation d'**un** index d'énergie
+(capteur de classe `energy`, sinon 400), barre par barre — les heures du jour, les jours du mois ou les mois de
+l'année qui contiennent `date` (aujourd'hui par défaut), en heure locale. Rend `period`, `date` (premier jour de la
+période), `from`, `to`, `current` (la période contient maintenant), `price_per_kwh` (**null** sans prix),
+`total_kwh`, `total_cost` et `buckets` : `start` (avec son décalage, « 2026-10-08T00:00:00+02:00 »), `kwh`, `cost`
+— **null** = barre sans mesure ou à venir, pas zéro. Un jour de changement d'heure a 23 ou 25 barres. Même calcul
+que les jours de l'écran Électricité (`EnergyPeriods`, à partir de `EnergyDays`). Widget « Consommation électrique »,
+par `kv.energy(slot, period, date)`.
+
 ## Supervision
 
 `GET /api/supervision` : le dernier contrôle (chaque point surveillé, en panne ou non, depuis quand, alerte partie ou

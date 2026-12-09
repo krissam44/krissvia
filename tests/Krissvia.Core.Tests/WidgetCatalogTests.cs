@@ -322,6 +322,23 @@ public sealed class WidgetCatalogTests : IDisposable
         Deposer(Locaux, "large", Manifeste("large", """[{ "name": "m", "kinds": ["sensor"], "device_classes": ["power", "apparent_power"], "required": true }]"""));
         Assert.Equal("large", WidgetCatalog.CompatibleWith(Charger(), linky)[0].Manifest.Id);
     }
+
+    [Fact]
+    public void Un_widget_non_automatique_se_choisit_mais_ne_remplace_pas_d_office_la_carte_d_un_index()
+    {
+        // La consommation livrée accepte un index d'énergie plus précisément que « puissance » : sans « automatic »,
+        // elle remplacerait chaque carte d'index qui suit son entité.
+        var catalogue = WidgetCatalog.Load([WidgetSource.FromDirectory(DossierLivre(), WidgetCatalog.Standard, "/widgets/standard")]);
+        var index = Entite(EntityKind.Sensor, DeviceClasses.Energy);
+
+        Assert.Empty(catalogue.Errors);
+        Assert.False(catalogue.Find("consommation")!.Manifest.Automatic);
+        Assert.Equal("consommation", WidgetCatalog.CompatibleWith(catalogue, index)[0].Manifest.Id);
+        Assert.Contains(WidgetCatalog.ChoosableFor(catalogue, index), w => w.Manifest.Id == "consommation");
+        Assert.Equal("puissance", WidgetCatalog.BestFor(catalogue, index)!.Manifest.Id);
+        Assert.Equal("puissance", WidgetResolver.ChooseFor(index, catalogue)!.Manifest.Id);
+        Assert.Equal("consommation", WidgetResolver.ChooseFor(index with { Widget = "consommation" }, catalogue)!.Manifest.Id);
+    }
 }
 
 public class DashboardServiceTests

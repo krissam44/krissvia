@@ -237,6 +237,7 @@ api.MapSupervisionApi();
 api.MapSensorApi();
 api.MapEntityApi();
 api.MapHistoryApi();
+api.MapEnergyPeriodApi();
 api.MapWidgetApi();
 // La version qui tourne et le commit dont elle est construite (Krissvia.Core.BuildVersion).
 api.MapGet("/version", () =>

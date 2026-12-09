@@ -4,6 +4,20 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.9.0 — 09/12/2026
+
+**Tableau de bord**
+- Nouveau widget **Consommation électrique** : l'histogramme d'un compteur (index d'énergie en kWh), choisi dans les
+  réglages de la carte. Onglets Année / Mois / Jour, ‹ › pour changer de période, bascule Coût (€) / Consommation
+  (kWh) au prix de l'écran Électricité, total de la période. Une barre de l'année ouvre son mois, une barre du mois son
+  jour ; une barre sans mesure reste vide (pas « 0 »). La période en cours se relit toutes les 5 minutes.
+- Ce widget ne s'impose à aucune carte existante : il se choisit sur la carte (roue dentée) ou dans l'écran Entités.
+  Le manifeste d'un widget accepte pour cela `"automatic": false` (WIDGETS.md §3).
+
+**API**
+- `GET /api/entities/{id}/energy?period=day|month|year&date=AAAA-MM-JJ` : la consommation d'un index par heure, par
+  jour ou par mois, en kWh et en euros (API.md, § Énergie) ; côté widget, `kv.energy(slot, period, date)`.
+
 ## 1.8.2 — 07/12/2026
 
 **Déploiement**

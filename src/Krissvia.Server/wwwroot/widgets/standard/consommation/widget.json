@@ -1,0 +1,21 @@
+{
+  "contract": 3,
+  "id": "consommation",
+  "name": "Consommation électrique",
+  "description": "Histogramme de la consommation d'un compteur, en kWh ou en euros : les heures d'un jour, les jours d'un mois, les mois d'une année.",
+  "version": "1.0.0",
+  "element": "kv-consommation",
+  "script": "consommation.js",
+  "slots": [
+    { "name": "compteur", "type": "entity", "kinds": ["sensor"], "device_classes": ["energy"], "required": true }
+  ],
+  "size": { "cols": 12, "rows": 4 },
+  "automatic": false,
+  "settings": {
+    "type": "object",
+    "properties": {
+      "periode": { "type": "string", "title": "Période affichée d'abord", "enum": ["day", "month", "year"], "x-enum-titles": ["Jour", "Mois", "Année"], "default": "month" },
+      "mesure": { "type": "string", "title": "Afficher d'abord", "enum": ["kwh", "cout"], "x-enum-titles": ["Consommation (kWh)", "Coût (€)"], "default": "kwh" }
+    }
+  }
+}

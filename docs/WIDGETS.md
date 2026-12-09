@@ -105,6 +105,10 @@ MudBlazor, déjà dans Krissvia). Le manifeste s'écrit en attributs :
   comptait en douzièmes (1 à 12, doublés), le contrat 1 en sixièmes (1 à 6, quadruplés). Un widget n'a donc pas à
   changer de contrat ; il n'y gagne que les largeurs que les douzièmes ne donnent pas (1/8, 3/8, 5/8). L'attribut
   `Cols` d'un widget Blazor reste en **douzièmes** (2 par défaut), converti de la même façon.
+- `automatic` (facultatif, `true` par défaut) : `false` pour un widget qu'on ne prend que sur choix explicite (carte,
+  écran Entités) — jamais le widget automatique d'une entité ni celui de « Proposer » (09/12/2026). La
+  « Consommation électrique » l'utilise : elle accepte tout index d'énergie, plus précisément que « puissance », et
+  aurait sinon remplacé d'office chaque carte d'index par un histogramme.
 - `settings` : options propres à chaque carte, décrites avec le même sous-ensemble de JSON Schema que les réglages
   des plugins — le tableau de bord en tire le formulaire.
 
@@ -212,6 +216,7 @@ les styles du widget ne fuient pas, ceux de la page n'entrent pas.
 ```ts
 kv.command(slot: string, command: string, args?: object): Promise<{ outcome, verification }>
 kv.history(slot: string, from: Date, to: Date, options?: { field }): Promise<Array<{ value, measured_at, min?, max? }>>
+kv.energy(slot: string, period: "day" | "month" | "year", date?: string): Promise<{ total_kwh, total_cost, price_per_kwh, current, buckets }>
 kv.openEntity(slot: string): void      // ouvre la fiche de l'entité
 kv.openHistory(slot: string): void     // ouvre la fenêtre d'historique de l'entité (HISTORIQUE.md §5)
 ```
@@ -312,7 +317,8 @@ laisse rien ; replier une section hors édition s'enregistre aussitôt.
   consigne, flamme et − / + dessinés dans le SVG pour suivre sa taille ; sous 360 px de large, les modes en icônes seules ; « Confort jusqu'à 22:30 » d'après `next_change`
   ou « Éco en manuel » ; icône planning ; les six modes de Confort à Arrêt — à choisir sur la carte ou pour l'entité,
   le widget `thermostat` restant celui par défaut),
-  `linky` (puissance apparente et part de l'abonnement, HP/HC, courant, tension, index), `energie` (tuiles d'un compteur :
+  `consommation` (09/12/2026 : histogramme d'un index d'énergie — onglets Année / Mois / Jour, ‹ › pour changer de
+  période, Coût (€) / Consommation (kWh), total de la période ; non automatique, à choisir sur la carte), `linky` (puissance apparente et part de l'abonnement, HP/HC, courant, tension, index), `energie` (tuiles d'un compteur :
   puissance, tension, courant, index), `delesteur` (entité `load_shedding` publiée par le cœur) et `alarme` (entité `alarm` :
   état, décomptes, clavier qui arme et désarme avec un code, `ALARME.md` §6). À score égal, le widget
   dont le slot principal accepte le moins de classes l'emporte (Linky devant Puissance), après la règle « installé exprès ».

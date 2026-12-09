@@ -42,6 +42,13 @@ public sealed record WidgetManifest
     public IReadOnlyList<WidgetSlot> Slots { get; init; } = [];
     public WidgetSize Size { get; init; } = new();
     public JsonElement? Settings { get; init; }
+
+    /// <summary>
+    /// Faux pour un widget qu'on ne prend que sur choix explicite (carte, écran Entités) : jamais le widget automatique
+    /// d'une entité ni celui de « Proposer ». Un histogramme de consommation accepte tout index d'énergie, mais ne doit
+    /// pas remplacer d'office la carte de chaque index (WIDGETS.md §6).
+    /// </summary>
+    public bool Automatic { get; init; } = true;
 }
 
 /// <summary>Un widget du catalogue : son manifeste, d'où il vient et l'adresse de son script.</summary>
@@ -302,6 +309,10 @@ public static partial class WidgetCatalog
     /// <summary>Vrai si le widget accepte l'entité seulement en ignorant l'usage de son slot principal.</summary>
     public static bool IsOtherUsage(CatalogWidget widget, RegisteredEntity entity) =>
         Score(widget.Manifest.Slots[0], entity) < 0 && Score(widget.Manifest.Slots[0], entity, ignoreUsage: true) >= 0;
+
+    /// <summary>Le widget automatique d'une entité : le plus précis de ceux qui l'acceptent, hors <see cref="WidgetManifest.Automatic"/> faux.</summary>
+    public static CatalogWidget? BestFor(WidgetCatalogSnapshot catalog, RegisteredEntity entity) =>
+        CompatibleWith(catalog, entity).FirstOrDefault(w => w.Manifest.Automatic);
 
     /// <summary>Les widgets dont le slot principal accepte l'entité, le meilleur d'abord.</summary>
     public static IReadOnlyList<CatalogWidget> CompatibleWith(WidgetCatalogSnapshot catalog, RegisteredEntity entity) =>
