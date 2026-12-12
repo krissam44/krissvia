@@ -33,7 +33,7 @@ else if (_m is not null && _planning is not null)
                     </MudItem>
                     <MudItem xs="12" md="6">
                         <MudSelect Dense="true" T="HeatingActuator" @bind-Value="_m.Actionneur" Label="Actionneur" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                   HelperText="@(_m.Relais ? "Relais tout-ou-rien, par cycles de chauffe" : "Têtes thermostatiques : Krissvia décide de la consigne, la vanne régule. Pas encore pilotées : prochaine version")">
+                                   HelperText="@(_m.Relais ? "Relais tout-ou-rien, par cycles de chauffe" : "Têtes thermostatiques : Krissvia envoie la consigne et la température de la pièce, la vanne régule")">
                             <MudSelectItem Value="HeatingActuator.Relay">Relais</MudSelectItem>
                             <MudSelectItem Value="HeatingActuator.ValveSetpoint">Consigne de vanne</MudSelectItem>
                         </MudSelect>
@@ -184,6 +184,7 @@ else if (_m is not null && _planning is not null)
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
                         Avec des vannes, c'est la vanne qui régule : les coefficients, le cycle et l'inertie ci-dessous ne servent qu'aux relais.
+                        Le préchauffage et la sonde muette s'appliquent : la sonde muette ne coupe pas, la vanne régule alors sur sa propre sonde.
                     </MudAlert>
                 }
                 <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-2">Régulation proportionnelle</MudText>
