@@ -1,4 +1,5 @@
 using Krissvia.Climate.Alarm;
+using Krissvia.Climate.Boiler;
 using Krissvia.Climate.DeviceSchedules;
 using Krissvia.Climate.LoadShedding;
 using Krissvia.Climate.Thermostats;
@@ -7,12 +8,13 @@ using Krissvia.Core.Registry;
 namespace Krissvia.Climate;
 
 /// <summary>
-/// Les entités que visent les modules du cœur : thermostats, programmations, délestage, alarme. Renommer un appareil
+/// Les entités que visent les modules du cœur : thermostats, programmations, délestage, alarme, relais de la chaudière. Renommer un appareil
 /// orphelinait en silence tout ce qui le visait dans DomoMud (le radiateur « Chbre RdC » du 03/10/2026) ; la
 /// supervision s'en sert pour le dire.
 /// </summary>
 public sealed class ClimateEntityReferences(
-    ThermostatService thermostats, DeviceScheduleService schedules, LoadSheddingService loadShedding, AlarmService alarm) : IEntityReferenceSource
+    ThermostatService thermostats, DeviceScheduleService schedules, LoadSheddingService loadShedding, AlarmService alarm,
+    BoilerDemandService boiler) : IEntityReferenceSource
 {
     public Task<IReadOnlyList<EntityReference>> GetReferencesAsync(CancellationToken ct = default)
     {
@@ -56,6 +58,9 @@ public sealed class ClimateEntityReferences(
             foreach (var sirene in alarme.Sirens)
                 r.Add(new EntityReference("alarme", "maison", "sirène", sirene, "Alarme"));
         }
+
+        if (boiler.Settings.DrivenRelay is { } relais)
+            r.Add(new EntityReference("chaudiere", "demande", "relais", relais, "Chaudière"));
 
         return Task.FromResult<IReadOnlyList<EntityReference>>(r);
     }

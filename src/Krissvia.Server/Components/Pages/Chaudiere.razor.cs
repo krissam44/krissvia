@@ -1,5 +1,7 @@
 using System.Globalization;
 using Krissvia.Climate.Boiler;
+using Krissvia.Contracts;
+using Krissvia.Core.Registry;
 
 namespace Krissvia.Server.Components.Pages;
 
@@ -15,16 +17,25 @@ public partial class Chaudiere : IDisposable
     [Inject] private ThermostatService Thermostats { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private TimeProvider Horloge { get; set; } = default!;
+    [Inject] private IEntityRegistry Registre { get; set; } = default!;
 
     private Modele _m = new();
     private BoilerDemandState _etat = BoilerDemandState.Initial;
     private IReadOnlyList<RoomDemand> _pieces = [];
     private List<ThermostatSettings> _thermostats = [];
+    private List<RegisteredEntity> _interrupteurs = [];
+    private BoilerOrder? _ordre;
     private string? _erreur;
     private Timer? _minuterie;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        // Les interrupteurs qu'aucun thermostat ne pilote : un radiateur ne peut pas être le relais de la chaudière.
+        var radiateurs = Thermostats.List().SelectMany(t => t.SwitchEntityIds).ToHashSet(StringComparer.Ordinal);
+        _interrupteurs = [.. (await Registre.ListAsync())
+            .Where(e => e.Kind == EntityKind.Switch && e.Enabled && !e.Missing && !radiateurs.Contains(e.EntityId))
+            .OrderBy(e => e.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+
         // Les thermostats à vannes d'abord : ce sont eux qui demandent de l'eau chaude.
         _thermostats = [.. Thermostats.List()
             .OrderByDescending(t => t.Actuator != HeatingActuator.Relay)
@@ -42,6 +53,7 @@ public partial class Chaudiere : IDisposable
     {
         _etat = Service.State;
         _pieces = Service.Rooms;
+        _ordre = Service.LastOrder;
     }
 
     private void Recharger()
@@ -56,6 +68,7 @@ public partial class Chaudiere : IDisposable
         {
             await Service.SaveAsync(_m.Vers());
             _erreur = null;
+            Lire();
             Snackbar.Add("Réglages enregistrés.", Severity.Success);
         }
         catch (BoilerDemandValidationException ex)
@@ -63,6 +76,8 @@ public partial class Chaudiere : IDisposable
             _erreur = ex.Message;
         }
     }
+
+    private string NomEntite(string id) => _interrupteurs.FirstOrDefault(e => e.EntityId == id)?.DisplayName ?? id;
 
     private string NomThermostat(string id) => Thermostats.Get(id)?.Name is { Length: > 0 } n ? n : id;
 
@@ -87,6 +102,9 @@ public partial class Chaudiere : IDisposable
         public int MarcheMin { get; set; } = Defaut.MinOnMinutes;
         public int ArretMin { get; set; } = Defaut.MinOffMinutes;
         public double HorsGel { get; set; } = Defaut.FrostTemperature;
+        public BoilerOutput Sortie { get; set; }
+        public string? Relais { get; set; }
+        public bool Inverse { get; set; }
 
         public double Poids(string id) => PoidsParPiece.GetValueOrDefault(id, 1);
 
@@ -101,6 +119,9 @@ public partial class Chaudiere : IDisposable
                 MarcheMin = r.MinOnMinutes,
                 ArretMin = r.MinOffMinutes,
                 HorsGel = r.FrostTemperature,
+                Sortie = r.Output,
+                Relais = r.RelayEntityId,
+                Inverse = r.RelayInverted,
             };
             foreach (var p in r.Rooms) m.PoidsParPiece[p.ThermostatId] = p.Weight;
             return m;
@@ -115,6 +136,10 @@ public partial class Chaudiere : IDisposable
             MinOnMinutes = MarcheMin,
             MinOffMinutes = ArretMin,
             FrostTemperature = HorsGel,
+            Output = Sortie,
+            // Sans sortie relais, le relais choisi n'est pas gardé : il ne pilote plus rien.
+            RelayEntityId = Sortie == BoilerOutput.Relay ? Relais : null,
+            RelayInverted = Sortie == BoilerOutput.Relay && Inverse,
         };
     }
 }

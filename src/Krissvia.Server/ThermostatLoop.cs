@@ -76,8 +76,10 @@ internal sealed partial class ThermostatLoop(
 
                 try
                 {
-                    // La demande de chauffe lit les thermostats qu'on vient de calculer. Désactivée (le Pi), elle ne fait rien.
+                    // La demande de chauffe lit les thermostats qu'on vient de calculer, puis commande le relais de la chaudière
+                    // s'il y en a un. Désactivée (le Pi), elle ne fait rien.
                     demande.Tick();
+                    await demande.ApplyAsync(stoppingToken);
                     await demandeEntites.PublishAsync(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

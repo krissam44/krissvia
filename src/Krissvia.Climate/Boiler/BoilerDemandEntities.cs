@@ -42,7 +42,7 @@ public sealed class BoilerDemandEntities(BoilerDemandService service, IEntityReg
                 if (_entite is null) return;
             }
 
-            var etat = Etat(service.Settings, service.State, service.Rooms);
+            var etat = Etat(service.Settings, service.State, service.Rooms, service.LastOrder);
             var json = etat.GetRawText();
             if (json == _publie) return;
 
@@ -56,7 +56,7 @@ public sealed class BoilerDemandEntities(BoilerDemandService service, IEntityReg
     }
 
     /// <summary>L'état publié (pur, testé), docs/CHAUFFAGE-EAU.md § 4.4.</summary>
-    public static JsonElement Etat(BoilerDemandSettings reglages, BoilerDemandState etat, IReadOnlyList<RoomDemand> pieces) =>
+    public static JsonElement Etat(BoilerDemandSettings reglages, BoilerDemandState etat, IReadOnlyList<RoomDemand> pieces, BoilerOrder? ordre = null) =>
         JsonSerializer.SerializeToElement(new JsonObject
         {
             ["demand"] = etat.Demand,
@@ -75,7 +75,17 @@ public sealed class BoilerDemandEntities(BoilerDemandService service, IEntityReg
                 ["reason"] = p.Reason,
                 ["reason_label"] = BoilerDemand.Label(p.Reason),
             })]),
-            ["output"] = "none",
-            ["last_order"] = null,
+            ["output"] = reglages.DrivenRelay is null ? "none" : "relay",
+            ["relay"] = reglages.DrivenRelay,
+            ["relay_inverted"] = reglages.DrivenRelay is null ? null : reglages.RelayInverted,
+            ["last_order"] = ordre is null ? null : new JsonObject
+            {
+                ["entity_id"] = ordre.EntityId,
+                ["demand"] = ordre.Demand,
+                ["relay_on"] = ordre.RelayOn,
+                ["at"] = ordre.At,
+                ["accepted"] = ordre.Accepted,
+                ["origin"] = ordre.Origin,
+            },
         });
 }

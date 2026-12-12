@@ -2,11 +2,14 @@ using Krissvia.Climate.Thermostats;
 
 namespace Krissvia.Climate.Boiler;
 
-/// <summary>Ce que la demande de chauffe commande. Seule « rien » existe pour l'instant (docs/CHAUFFAGE-EAU.md § 4.3).</summary>
+/// <summary>Ce que la demande de chauffe commande (docs/CHAUFFAGE-EAU.md § 4.3).</summary>
 public enum BoilerOutput
 {
     /// <summary>Rien à piloter : la demande est calculée et publiée, pour voir combien de fois la chaudière aurait été arrêtée.</summary>
     None = 0,
+
+    /// <summary>Un relais à la place du thermostat d'ambiance (Vitotrol 100) : contact fermé = la chaudière chauffe.</summary>
+    Relay = 1,
 }
 
 /// <summary>Une pièce sur la chaudière : son thermostat, et son poids dans la décision.</summary>
@@ -34,6 +37,21 @@ public sealed record BoilerDemandSettings
 
     public BoilerOutput Output { get; init; } = BoilerOutput.None;
 
+    /// <summary>Le switch qui remplace le contact du thermostat d'ambiance, pour la sortie <see cref="BoilerOutput.Relay"/>.</summary>
+    public string? RelayEntityId { get; init; }
+
+    /// <summary>
+    /// Câblé sur le contact repos : relais éteint = contact fermé = demande. C'est le câblage sûr (§ 3.4) : relais ou
+    /// Krissvia en panne, la chaudière revient en demande. Faux : relais allumé = demande.
+    /// </summary>
+    public bool RelayInverted { get; init; }
+
+    /// <summary>Le relais que ces réglages commandent ; null s'ils n'en commandent aucun.</summary>
+    public string? DrivenRelay => Enabled && Output == BoilerOutput.Relay ? RelayEntityId : null;
+
+    /// <summary>L'état du relais qui donne cette demande à la chaudière.</summary>
+    public bool RelayOnFor(bool demand) => demand != RelayInverted;
+
     public void Validate()
     {
         if (Rooms.Any(r => string.IsNullOrWhiteSpace(r.ThermostatId)))
@@ -52,6 +70,10 @@ public sealed record BoilerDemandSettings
             throw new ArgumentException("hors-gel : entre 0 et 15 °C.");
         if (Enabled && Rooms.Count == 0)
             throw new ArgumentException("aucune pièce sur la chaudière.");
+        if (!Enum.IsDefined(Output))
+            throw new ArgumentException("sortie inconnue.");
+        if (Output == BoilerOutput.Relay && string.IsNullOrWhiteSpace(RelayEntityId))
+            throw new ArgumentException("relais : choisissez l'interrupteur qui remplace le thermostat d'ambiance.");
     }
 }
 
@@ -89,6 +111,13 @@ public static class DemandReasons
 public sealed record RoomDemand(string Id, string Name, double Weight, bool Demanding, string Reason, bool Urgent, bool Frost, bool Informed);
 
 /// <summary>État de la demande : ce qui est décidé, depuis quand, et la confirmation en cours.</summary>
+/// <summary>Le dernier ordre envoyé au relais de la chaudière, et ce qu'il en est advenu.</summary>
+/// <param name="Demand">La demande que l'ordre transmettait.</param>
+/// <param name="RelayOn">L'état demandé au relais (inverse de la demande s'il est câblé sur le contact repos).</param>
+/// <param name="Origin">« chaudiere », « chaudiere:rattrapage » (le relais n'avait pas suivi) ou « chaudiere:liberation »
+/// (sortie retirée : le relais est laissé en demande).</param>
+public sealed record BoilerOrder(string EntityId, bool Demand, bool RelayOn, DateTimeOffset At, bool Accepted, string Origin);
+
 public sealed record BoilerDemandState(bool Demand, DateTimeOffset? ChangedAt, DateTimeOffset? PendingSince, string Reason)
 {
     public static BoilerDemandState Initial { get; } = new(false, null, null, DemandReasons.None);

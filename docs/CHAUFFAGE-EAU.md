@@ -317,6 +317,16 @@ intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce
    - **Secours** : si Krissvia ou le relais tombe en panne, la chaudière doit revenir **en demande**, sinon la maison
      refroidit. Soit le relais est câblé pour que sa position de repos ferme le contact (contact repos), soit il
      revient seul en marche après un délai (minuterie de retour du relais, réarmée par Krissvia à chaque arrêt).
+   - **Fait dans Krissvia le 12/12/2026 (PR 6, 1.16.0)**, sans attendre le bornier : écran Chaudière, sortie « Relais à
+     la place du thermostat d'ambiance », un switch quelconque, et la case « contact repos » (relais éteint = demande)
+     pour le câblage sûr. Ordre seulement sur changement, origine `chaudiere` dans le journal ; un ordre refusé est
+     renvoyé 30 s plus tard ; un relais qui publie l'état contraire à l'ordre accepté est rattrapé 30 s après
+     (`chaudiere:rattrapage`). Au démarrage, la chaudière est tenue pour en demande (la position de secours) : une pièce
+     froide ne l'arrête pas le temps de la confirmation, une maison chaude l'arrête sans attendre la marche minimale.
+     Retirer la sortie, changer de relais ou désactiver la demande laisse d'abord l'ancien relais en demande
+     (`chaudiere:liberation`) : la chaudière reprend sa régulation au lieu de rester arrêtée. Krissvia ne peut pas
+     vérifier le câblage : la minuterie de retour, si on la choisit, se règle dans le relais. Reste à faire sur place :
+     les questions 4 et 7, puis le câblage.
 3. **Plus tard, facultatif** : **optolink-splitter** pour voir dans Krissvia le brûleur, la modulation et les
    températures (PR 7, en lecture). Puis, si l'on veut une eau moins chaude par temps doux, une température d'eau
    commandée (Optolink en écriture, ou extension EA1 en 0-10 V).
@@ -375,7 +385,8 @@ Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui 
 
 Un sensor objet publié par le cœur, de classe `boiler_demand` : `{"demand": true, "since": …, "reason", "reason_label",
 "pending_since", "weight", "threshold", "rooms": [{"id", "name", "weight", "demanding", "reason", "reason_label"}], "output":
-"relay" | "setpoint" | "none", "last_order": …}`. Rien n'est déclaré tant que la demande n'a jamais été activée. Il est historisé et a sa carte
+"relay" | "setpoint" | "none", "relay", "relay_inverted", "last_order": {"entity_id", "demand", "relay_on", "at", "accepted",
+"origin"}}`. Rien n'est déclaré tant que la demande n'a jamais été activée. Il est historisé et a sa carte
 au tableau de bord. La décision est une fonction pure (`BoilerDemand.Decide(état précédent, pièces, réglages,
 maintenant)`), testée comme `Tpi` et `Preheat`.
 
@@ -393,7 +404,7 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 | 3 | **Réglage « actionneur »** (fait le 12/12/2026) | `Actuator` (`Relay` par défaut, `ValveSetpoint`), `ValveEntityIds`, validation, références (`ClimateEntityReferences`) ; dans l'écran du thermostat, le choix de l'actionneur et la liste des vannes. Le moteur ne pilote pas encore les vannes : statut « Actionneur non pris en charge ». **Test de non-régression** : un thermostat lu sans le champ vaut `Relay`, et tous les tests existants passent sans modification | M | oui |
 | 4 | **Moteur : mode « Consigne de vanne »** (fait le 12/12/2026 ; sans inhibiteur pour les vannes, voir § 1.3) | consigne, sonde externe (§ 1.4), mode `heat` et `off`, rattrapage à 3 min, délai de vérification de l'inhibiteur pour les vannes, sonde perdue en régulation dégradée, fenêtre, surconsigne du préchauffage, apprentissage de la pente, instantané (puissance = `heating_duty`, chauffe = une vanne en `heat`), série d'historique `heating`, Auto-TPI masqué. Tests du moteur avec un faux bus, comme les tests actuels | M-L | **oui** |
 | 5 | **Demande de chauffe, sans sortie** (faite le 12/12/2026 : écran Chaudière, entité `sensor.chaudiere_demande_de_chauffe` ; carte « Chaudière » au tableau de bord le 12/12/2026, en 1.15.0) | le module du § 4, sa carte, son historique ; sortie `none` | M | utile : il mesure la demande dès les premiers jours |
-| 6 | **Demande de chauffe : sortie relais** | sortie vers un switch qui remplace le Vitotrol 100 (§ 3.4), après réponse aux questions 4 et 7. Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
+| 6 | **Demande de chauffe : sortie relais** (faite le 12/12/2026 en 1.16.0, § 3.4 ; le câblage attend les questions 4 et 7) | sortie vers un switch qui remplace le Vitotrol 100 (§ 3.4), après réponse aux questions 4 et 7. Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
 | 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme et de la température d'eau ensuite | L | facultatif, après l'emménagement |
 | 8 | **Mode « Ouverture de vanne »** | `ValveOpening`, `Number` des positions dans le plugin, essais préalables sur une vanne (§ 1.3) | M | plus tard, si besoin |
 | 9 | **Correction lente de la consigne** | intégrale sur la consigne envoyée, pour une pièce sans sonde Krissvia (§ 1.4) | S | si besoin |
@@ -401,4 +412,5 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 **Calendrier visé.** PR 1 à 3 avant le 24/12. Le travail sur la PR 2 commence dès qu'une vanne est reçue, sur le
 Zigbee2MQTT de la seconde instance ou un Zigbee2MQTT d'essai. PR 4 avant le 31/12. PR 5 dans la première semaine de
 janvier. À l'emménagement : vannes appairées, thermostats créés en « Consigne de vanne », chaudière laissée sur sa
-propre régulation, eau vers 55 °C, Vitotrol éventuel réglé haut (§ 3.3). La PR 6 attend la réponse à la question 4.
+propre régulation, eau vers 55 °C, Vitotrol éventuel réglé haut (§ 3.3). La PR 6 est faite ; son câblage attend la
+réponse aux questions 4 et 7.
