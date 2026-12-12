@@ -29,6 +29,12 @@ public static class Preheat
     public const double MaxMinutes = 180.0;
 
     /// <summary>
+    /// Écart (°C) sous la consigne visée en deçà duquel le préchauffage chauffe à pleine puissance ; plus près, le TPI
+    /// reprend la main. La pente étant apprise à pleine puissance, c'est ainsi que l'avance calculée tient.
+    /// </summary>
+    public const double MargePleinePuissance = 0.3;
+
+    /// <summary>
     /// Le premier changement de mode dans les <paramref name="horizonMinutes"/> à venir (par défaut
     /// <see cref="MaxMinutes"/>), minute par minute.
     /// </summary>

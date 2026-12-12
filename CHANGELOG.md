@@ -4,6 +4,17 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.16.2 — 12/12/2026
+
+**Thermostats** (régulation)
+- Le préchauffage chauffe à pleine puissance jusqu'à 0,3 °C de la consigne visée, puis rend la main au TPI. L'avance
+  se calcule avec la pente apprise à pleine puissance, mais le TPI modulait dès que l'écart passait sous 1,4 °C
+  environ (Kp 0,6) : du 08 au 12/12, la pièce arrivait au créneau 0,2 à 0,7 °C trop froide dans 16 cas sur 18, et le
+  Salon n'atteignait 19 °C qu'entre 6 h 30 et 9 h pour un créneau à 5 h. Le temps passé à pleine puissance ne
+  nourrit pas l'intégrale.
+- Ce correctif tournait déjà sur le Pi, publié depuis un poste non validé sous le numéro 1.9.1 (numéro pris ensuite
+  par la conception du chauffage à eau) : il entre ici dans le dépôt.
+
 ## 1.16.1 — 12/12/2026
 
 **Chauffage à eau**

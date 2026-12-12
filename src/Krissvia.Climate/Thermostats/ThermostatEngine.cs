@@ -143,6 +143,9 @@ public sealed partial class ThermostatEngine(
 
         /// <summary>Têtes thermostatiques d'un thermostat à vannes : ce qui leur a été envoyé (ThermostatEngine.Vannes.cs).</summary>
         public Dictionary<string, OrdresVanne> Vannes { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Le cycle en cours chauffe à pleine puissance pour un préchauffage (et non selon le TPI).</summary>
+        public bool PleinePuissance;
     }
 
     public IReadOnlyCollection<ThermostatSnapshot> Snapshots => _instantanes.Values.OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
@@ -275,6 +278,7 @@ public sealed partial class ThermostatEngine(
             rt.Puissance = 0;
             rt.SecondesMarche = 0;
             rt.CibleCycle = null;   // la reprise recalcule tout de suite au lieu d'attendre la fin du cycle
+            rt.PleinePuissance = false;
             rt.PenteDebut = null;   // la montée observée est interrompue : elle ne dit plus rien de la pièce
         }
 
@@ -372,15 +376,32 @@ public sealed partial class ThermostatEngine(
         }
 
         // ── 7. Cycle TPI : calculé une fois par cycle, ou tout de suite si la consigne change ─
+        // Préchauffage loin de la consigne : pleine puissance. L'avance a été calculée avec la pente apprise à pleine
+        // puissance ; le TPI, lui, module dès que l'écart passe sous 1/Kp, et la pièce arrivait au créneau 0,2 à
+        // 0,7 °C trop froide (historique du 08 au 12/12/2026). Près de la consigne, le TPI reprend la main.
+        var pleine = prechauffe is not null && tint < cible - Preheat.MargePleinePuissance;
         var ecoule = rt.DebutCycle is { } debut ? maintenant - debut : TimeSpan.Zero;
         if (rt.DebutCycle is null || ecoule >= TimeSpan.FromSeconds(t.Tpi.CycleSeconds) ||
-            rt.CibleCycle is not { } cc || Math.Abs(cible - cc) > 0.01)
+            rt.CibleCycle is not { } cc || Math.Abs(cible - cc) > 0.01 || pleine != rt.PleinePuissance)
         {
-            // L'erreur s'intègre au prorata du temps réellement écoulé : un cycle interrompu ne compte pas pour 10 min.
-            var cycle = Tpi.ComputeCycle(t.Tpi, cible, tint, prevue ?? exterieur, rt.Integrale, ecoule);
-            rt.Integrale = cycle.Integral;
-            rt.Puissance = cycle.Power;
-            rt.SecondesMarche = cycle.OnSeconds;
+            if (pleine)
+            {
+                // Puissance saturée : l'intégrale ne s'accumule pas (même règle que l'anti-emballement du TPI).
+                rt.Puissance = 1.0;
+                rt.SecondesMarche = t.Tpi.CycleSeconds;
+            }
+            else
+            {
+                // L'erreur s'intègre au prorata du temps réellement écoulé : un cycle interrompu ne compte pas pour
+                // 10 min, et le temps passé à pleine puissance ne compte pas du tout.
+                var cycle = Tpi.ComputeCycle(t.Tpi, cible, tint, prevue ?? exterieur, rt.Integrale,
+                    rt.PleinePuissance ? TimeSpan.Zero : ecoule);
+                rt.Integrale = cycle.Integral;
+                rt.Puissance = cycle.Power;
+                rt.SecondesMarche = cycle.OnSeconds;
+            }
+
+            rt.PleinePuissance = pleine;
             rt.DebutCycle = maintenant;
             rt.CibleCycle = cible;
             ecoule = TimeSpan.Zero;
