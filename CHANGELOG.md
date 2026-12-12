@@ -4,6 +4,14 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.10.1 — 12/12/2026
+
+**Thermostats**
+- Documentation (`docs/CHAUFFAGE-EAU.md`, § 3) : la chaudière de la maison est identifiée, Vitodens 222-W **B2LB**
+  26 kW à régulation **Vitotronic 100** (température d'eau constante, pas de loi d'eau, interface Optolink). Démarrage
+  à température constante ; la voie recommandée pour arrêter la chaudière quand aucune pièce ne demande est un relais
+  commandé par Krissvia à la place du thermostat Vitotrol 100. Questions et découpage en PR mis à jour.
+
 ## 1.10.0 — 12/12/2026
 
 **Plugins**

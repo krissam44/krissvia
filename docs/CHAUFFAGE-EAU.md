@@ -5,6 +5,9 @@
 > (Zigbee2MQTT), puis la chaudière **Viessmann Vitodens 222-W**. Le moteur des thermostats reste le même. Les
 > thermostats à relais du Pi (films sous parquet, radiateurs électriques) ne changent pas de comportement : tout ce
 > qui suit est un **choix par thermostat**, et le choix par défaut est le comportement actuel.
+>
+> Mis à jour le 12/12/2026 : la chaudière est une **B2LB à régulation Vitotronic 100** (température constante, pas de
+> loi d'eau), § 3 réécrit en conséquence.
 
 ## 0. Questions à poser avant d'écrire le code
 
@@ -12,17 +15,20 @@ Les réponses changent la partie chaudière (§ 3) et quelques réglages des van
 bloquante à la moins bloquante.
 
 **Chaudière**
-1. **Plaque signalétique** (sous la chaudière ou derrière la façade) : le **type** exact (B2LA, B2LB, B2LF, B2LH…), le
-   numéro de fabrication et l'année. Une photo suffit. Toute la partie chaudière en dépend (§ 3.1).
-2. **Régulation** : une photo de l'écran. S'agit-il d'un petit écran noir et blanc avec des touches, d'un écran 3,5"
-   ou d'un écran tactile 7" ? La régulation est-elle à température constante ou en fonction de l'extérieur (loi
-   d'eau) ? Que fait l'entrée « 96 » si elle est déjà utilisée, et le verrouillage externe bloque-t-il aussi l'eau
-   chaude sanitaire (§ 3.2) ?
-3. **Sonde extérieure** : y en a-t-il une, raccordée à la chaudière (petit boîtier sur un mur nord) ? La courbe de
-   chauffe (pente, parallèle) est-elle réglée ?
-4. **Thermostat d'ambiance actuel** : y en a-t-il un (Vitotrol, thermostat filaire, sans fil avec récepteur) ? Si oui,
-   où est-il raccordé (bornier, connecteur) ? Un pont est-il posé à la place ?
-5. **Vitoconnect ou Wi-Fi intégré** : la chaudière est-elle déjà dans ViCare ? Le vendeur cède-t-il le compte, ou
+1. ~~Plaque signalétique~~ **Répondu le 12/12** : référence VI B2LB078, « Vitodens 222-W B2LB 26 kW Vtr.100 doss. ».
+   Type **B2LB**, 26 kW, régulation **Vitotronic 100** (HC1B). Reste à relever sur place le numéro de fabrication et
+   l'année, et à confirmer à l'écran que la régulation est bien une Vitotronic 100 (§ 3.1).
+2. ~~Régulation~~ **Répondu** : une Vitotronic 100 régule à **température d'eau constante**, sans loi d'eau (§ 3.1).
+   Reste à savoir : quelle température d'eau est réglée aujourd'hui, et le programme de fonctionnement (chauffage et
+   eau chaude, ou eau chaude seule).
+3. ~~Sonde extérieure~~ **Sans objet** : la Vitotronic 100 n'a pas de courbe de chauffe, et sa liste d'accessoires
+   ne comprend pas de sonde extérieure (§ 3.1).
+4. **Thermostat d'ambiance actuel : la question décisive.** Viessmann exige un Vitotrol 100 avec cette régulation pour
+   un fonctionnement piloté par la pièce (§ 3.2). Y en a-t-il un dans la maison ? De quel type : **UTA** (230 V,
+   horloge analogique), **UTDB** (à piles, écran, contact sec) ou **UTDB-RF** (sans fil, avec récepteur près de la
+   chaudière) ? Où est-il raccordé, et un boîtier d'extension (H4, EA1) est-il posé ? Une photo du thermostat et du
+   bornier de la chaudière suffit.
+5. **Vitoconnect** (passerelle OPTO1 branchée sur l'Optolink) : la chaudière est-elle déjà dans ViCare ? Le vendeur cède-t-il le compte, ou
    faut-il réinstaller ?
 6. **Circuits** : un seul circuit de radiateurs, ou aussi un plancher chauffant ou une vanne mélangeuse ? L'eau
    chaude sanitaire est produite par le ballon intégré : à confirmer.
@@ -236,84 +242,92 @@ Dans `ExposeMapper.Traduire`, cas `climate` :
 - Tests : un fichier `bridge/devices` réel d'une TRV-ZBT, capté à l'installation de la première vanne, sert de
   référence, comme pour les autres modèles du plugin.
 
-## 3. La chaudière Vitodens 222-W
+## 3. La chaudière Vitodens 222-W B2LB, Vitotronic 100
 
-Ce qui suit vient des documents Viessmann et des projets cités, lus le 12/12/2026. **[non confirmé]** marque ce que
-les sources ne disent pas clairement. Rien ne remplace la plaque signalétique (question 1).
+La chaudière est identifiée (question 1) : **Vitodens 222-W, type B2LB, 26 kW, régulation Vitotronic 100**, d'après
+sa désignation commerciale « VI B2LB078, Vitodens 222-W B2LB 26 KW Vtr.100 ». Ce qui suit vient des documents
+Viessmann et des projets cités, lus le 12/12/2026. Le guide de planification propre à la B2LB n'a pas pu être lu
+(fichier trop lourd) : les caractéristiques de la régulation viennent du guide de 2015, qui décrit la même
+Vitotronic 100 HC1B sur la 222-W de type B2LA. **[non confirmé]** marque ce que les sources ne disent pas clairement.
 
-### 3.1 Trois générations, trois façons de faire
+### 3.1 Ce qu'est cette chaudière
 
-« Vitodens 222-W » désigne des chaudières très différentes selon leur **type** :
+- **Génération** : la B2LB succède à la B2LA (un guide Viessmann de 2016 la liste de 2,4 à 35 kW). C'est encore la
+  génération à boîtier de régulation **Vitotronic**, avec une **interface Optolink** (« Optolink Laptop-Schnittstelle »
+  sur le boîtier). Ce n'est **pas** la plateforme récente (B2LF, B2LH : bus CAN, Wi-Fi intégré) : open3e ne
+  s'applique pas.
+- **Régulation Vitotronic 100, type HC1B**, « pour fonctionnement à température relevée » :
+  - elle tient l'eau de la chaudière à une **température constante** réglée à l'écran. **Pas de loi d'eau** : ni
+    courbe de chauffe, ni sonde extérieure dans sa liste d'accessoires ;
+  - réglages : température de l'eau de chaudière, température de l'eau chaude sanitaire, programme (chauffage et eau
+    chaude, eau chaude seule, arrêt) ;
+  - eau chaude du ballon intégré gérée **en priorité** (« Vorrangschaltung ») ;
+  - hors-gel toujours actif : brûleur allumé à 5 °C d'eau de chaudière, éteint à 20 °C ;
+  - **pour un fonctionnement piloté par la température de la pièce, un Vitotrol 100 (UTA, UTDB ou UTDB-RF) est
+    exigé** (réglementation allemande EnEV, d'après le guide) ;
+  - marche et blocage externes possibles avec le boîtier d'**extension EA1**.
+- Pour mémoire, la plateforme récente (B2LF, B2LH : module HMU, bus CAN, Wi-Fi intégré, fiche 96 configurable) est
+  décrite dans la [notice B2LF](https://community.viessmann.de/viessmann/attachments/viessmann/customers-gas/110985/1/5855203VMA00012_1.pdf)
+  et la [notice B2LH](https://files.izi-by-edf-renov.fr/files/catalogue/produits/notice-installation-chaudiere-Viessmann-Vitodens-222-W.pdf).
+  Elle ne concerne pas cette maison.
 
-| Type | Période documentée | Régulation | Interface de service |
+Source principale : [guide de planification Vitodens 2015, § 7.1 et 7.4](https://community.viessmann.de/viessmann/attachments/viessmann/customers-gas/6575/1/Planungsanleitung.pdf)
+(Vitotronic 100 HC1B, Vitotrol 100, extension H4, extension EA1). Notice B2LA en français :
+[manualslib](https://www.manualslib.fr/manual/69494/Viessmann-Vitodens-222-W-B2La.html).
+
+### 3.2 Les options pour cette chaudière
+
+| Option | Ce que dit la source | Pour | Contre |
 |---|---|---|---|
-| **B2LA** (3,2-35 kW) | notice FR 12/2012, guide de planification 4/2015 | boîtier **Vitotronic** livré à part, au choix : **100 HC1B** (température constante) ou **200 HO1B** (loi d'eau, sonde extérieure fournie d'après le guide [non confirmé pour tous les colis]) | **Optolink** (port optique sur le boîtier) |
-| **B2LF** (2,5-32 kW) | notice DE 8/2023 | module central **HMU**. Le mode se choisit à la mise en service : loi d'eau, constant, ou piloté par la température ambiante. Écran 3,5" noir et blanc | **bus CAN** externe, PlusBus, **Wi-Fi intégré**. Pas d'Optolink |
-| **B2LH** (1,9/2,5-32 kW) | notice FR 2/2025 | écran tactile couleur 7" | « Viessmann One Base », Wi-Fi intégré, bus CAN externe |
+| **Contact de thermostat d'ambiance (Vitotrol 100)** | **UTA** (réf. 7170 149) : thermostat 230 V à horloge, contact 6(1) A 250 V~, câble 3 fils 1,5 mm². **UTDB** (réf. Z007 691) : à piles, **contact sans potentiel** (6(1) A 230 V~ au plus, 1 mA 5 V au moins), câble 2 fils. **UTDB-RF** : sans fil, avec récepteur. L'**extension H4** (réf. 7197 227) raccorde un UTDB ou un thermostat 24 V en très basse tension. La fiche exacte de la chaudière (« 96 » d'après la notice B2LA) est **[non confirmé]** pour la B2LB | c'est **l'interface prévue par Viessmann** pour cette régulation : un relais sec commandé par Krissvia prend la place du Vitotrol. Local, simple, sans toucher aux réglages de la chaudière. Il ne faut ni Internet ni bus | ouvrir le bornier, avec l'accord du chauffagiste. Ce que coupe exactement l'ouverture du contact (brûleur et pompe du chauffage ; l'eau chaude sanitaire devrait continuer, puisqu'elle est prioritaire) est **[à vérifier sur place]** |
+| **Extension EA1** (réf. 7452 091) | 3 entrées tout-ou-rien (blocage externe, demande d'une température minimale d'eau de chaudière), 1 entrée **0-10 V** (consigne de température d'eau de chaudière), 1 sortie relais. La Vitotronic 100 cite « marche et blocage externes » avec elle. La compatibilité de l'entrée 0-10 V avec la HC1B n'est pas claire dans le tableau du guide **[non confirmé]** | une température d'eau commandée par Krissvia : de l'eau moins chaude par temps doux, donc une meilleure condensation, sans loi d'eau | un boîtier de plus à acheter et câbler. Inutile tant que le contact de thermostat suffit |
+| **Optolink, en local** | [vcontrold](https://github.com/openv/vcontrold), [optolink-splitter](https://github.com/philippoo66/optolink-splitter) (un Pi, une tête optique, du MQTT en lecture et en écriture, ViCare toujours possible à travers lui), [VitoWiFi](https://github.com/bertmelis/VitoWiFi) (ESP32). L'identifiant d'appareil d'une Vitotronic 100 HC1B pour vcontrold est **[non confirmé]** | lire dans Krissvia les températures, l'état du brûleur et la modulation ; écrire la température d'eau et le programme | matériel à fabriquer ou acheter, projets communautaires sans garantie. Utile pour voir, pas indispensable pour piloter |
+| **Cloud ViCare** | passerelle **Vitoconnect 100 OPTO1**, compatible HC1B d'après [Viessmann](https://www.viessmann.de/de/viessmann-apps/vitoconnect.ext.html). **1 450 appels par 24 h** en offre gratuite ([FAQ](https://developer.viessmann-climatesolutions.com/start/faq.html)), quota partagé avec l'application ([Home Assistant](https://www.home-assistant.io/integrations/vicare/)) | officiel | dépend d'Internet et de Viessmann ; passerelle à acheter si elle n'est pas déjà là (question 5) |
+| **OpenTherm** | un fil du forum Viessmann indique qu'il n'y en a pas pour une B2LB, du moins en Allemagne ([forum](https://community.viessmann.de/t5/Gas/vitodens-222-W-type-B2LB-opentherm/td-p/56911)) | — | **à écarter** |
+| **open3e (bus CAN)** | réservé à la plateforme récente | — | **sans objet** |
 
-- Pour reconnaître la génération à l'écran : un boîtier Vitotronic amovible avec port optique, c'est une B2LA ; un écran
-  3,5" noir et blanc, une B2LF ; un tactile 7" couleur, une B2LH. Ces deux dernières portent une étiquette avec un QR
-  code pour ViCare.
-- Aucune source trouvée ne documente de 222-W de type B2LB ou B2LE **[non confirmé]**. Si la plaque en indique un, il
-  faut reprendre ce paragraphe.
+### 3.3 Démarrer à température constante, sans piloter la chaudière
 
-Sources : [guide de planification B2LA, 2015](https://community.viessmann.de/viessmann/attachments/viessmann/customers-gas/6575/1/Planungsanleitung.pdf),
-[notice B2LA (FR)](https://www.manualslib.fr/manual/69494/Viessmann-Vitodens-222-W-B2La.html),
-[notice B2LF (DE)](https://community.viessmann.de/viessmann/attachments/viessmann/customers-gas/110985/1/5855203VMA00012_1.pdf),
-[prospectus B2LF](https://www.heizman24.de/media/pdf/12/e9/60/VI-Prospekt-222-W-B2LF.pdf),
-[notice B2LH (FR)](https://files.izi-by-edf-renov.fr/files/catalogue/produits/notice-installation-chaudiere-Viessmann-Vitodens-222-W.pdf),
-[fiche technique B2LH](https://files.izi-by-edf-renov.fr/files/catalogue/produits/fiche-technique-chaudiere-Viessmann-Vitodens-222-W.pdf).
-
-### 3.2 Les options comparées
-
-| Option | B2LA (Vitotronic) | B2LF / B2LH (HMU, One Base) | Pour | Contre |
-|---|---|---|---|---|
-| **Contact de thermostat d'ambiance, tout-ou-rien** | thermostat Vitotrol 100 : UTA en 230 V, ou UTDB à contact sec ; fiche 230 V « 96 » avec contact sans potentiel, pont L-1 à retirer, d'après la notice B2LA. La borne exacte de l'UTA et son effet sur une HO1B en loi d'eau ne sont pas confirmés **[non confirmé]** | fiche **96**, « entrée configurable 230 V, sans potentiel ». Fonction « thermostat d'ambiance » **seulement** en mode constant ou piloté par l'ambiance. **En loi d'eau**, la même entrée ne sert que de **verrouillage externe** (marche ou blocage) ou de **demande externe**, à température de départ fixe (paramètre 528.0) | local, simple, un relais sec suffit. Le verrouillage externe garde la loi d'eau et coupe quand aucune pièce ne demande : c'est la sortie idéale du § 4 | toucher au bornier, avec l'accord du chauffagiste. On ne sait pas si le verrouillage bloque aussi l'eau chaude sanitaire **[à vérifier dans la notice du type exact]** |
-| **Interface locale** | **Optolink** : [vcontrold](https://github.com/openv/vcontrold) (appareil `VScotHO1`, protocole P300 d'après la communauté), [VitoWiFi](https://github.com/bertmelis/VitoWiFi) (ESP32), ou [optolink-splitter](https://github.com/philippoo66/optolink-splitter) : un Pi, une tête optique, du MQTT en lecture et en écriture, et ViCare qui continue de fonctionner à travers lui. [optolink-bridge](https://github.com/kristian/optolink-bridge) ne fait que lire | **CAN** : [open3e](https://github.com/open3e/open3e), qui cite la 222-W dans son journal. Il faut un Pi avec interface CAN à 250 kbit/s, ou un ESP32-S3 avec le micrologiciel open3e-esp32. Lecture des températures de départ et des consignes ; écriture « brute » par identifiant de donnée. Sur le bus interne, le projet déconseille d'écrire. Pas de port optique sur les modèles récents ([témoignage](https://community.home-assistant.io/t/controlling-viessmann-vitodens-gas-heater-boilers-locally-new-models-100-w-200-w-after-2018/644447)) | local, riche : brûleur, modulation, départ, extérieur, consignes et mode ; sans cloud | matériel à fabriquer ou acheter ; projets communautaires sans garantie. La liste des données inscriptibles de la 222-W n'est pas confirmée **[non confirmé]** ; [iobroker.e3oncan](https://www.npmjs.com/package/iobroker.e3oncan) la documente en partie |
-| **Cloud ViCare** | passerelle Vitoconnect 100 **OPTO1** (compatible HO1B d'après [Viessmann](https://www.viessmann.de/de/viessmann-apps/vitoconnect-opto-ot2.html)) | **Wi-Fi intégré**, sans passerelle | officiel ; écrit les consignes des programmes et la courbe de chauffe ([liste des fonctions](https://community.viessmann.de/viessmann/attachments/viessmann/dev-viessmann-api/464/1/allFeatures.pdf)) | dépend d'Internet et de Viessmann. **1 450 appels par 24 h** en offre gratuite ([FAQ](https://developer.viessmann-climatesolutions.com/start/faq.html)), 120 par 10 min, et l'application ViCare consomme le même quota ([Home Assistant](https://www.home-assistant.io/integrations/vicare/)). Cela suffit pour quelques changements de mode par heure, pas pour une boucle de régulation |
-| **OpenTherm** | non documenté | non mentionné dans les notices B2LF et B2LH | — | Viessmann ne propose la passerelle OT2 qu'aux Vitodens 1xx-W et 050-W ([Viessmann](https://www.viessmann.co.uk/residential/smart-home/viessmann-apps/vitoconnect)). L'existence d'une extension OpenTherm pour la 222-W n'est pas confirmée **[non confirmé]**. **À écarter.** OpenTherm désactiverait de toute façon la loi d'eau de la chaudière |
-
-### 3.3 Démarrer en loi d'eau, sans piloter la chaudière
-
-C'est le **mode de janvier**. La chaudière garde sa propre régulation : courbe de chauffe sur la sonde extérieure,
-réduit de nuit si son programme le prévoit, eau chaude sanitaire intacte. Les vannes, pilotées par Krissvia, dosent
-la chaleur pièce par pièce.
+C'est le **mode de janvier**. La chaudière garde sa régulation : eau à la température réglée, eau chaude sanitaire
+intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce.
 
 - **Ce qui marche** : chaque pièce atteint sa consigne. Le planning, l'absence, la fenêtre et le préchauffage
   fonctionnent. Aucun câblage, aucune garantie en jeu.
-- **Ce qui coûte** : la chaudière maintient la boucle chaude même quand aucune pièce ne demande. Les pertes restent
-  limitées pour une chaudière à condensation qui module et une boucle intérieure. La courbe de chauffe joue
-  directement sur ces pertes : une courbe basse (pente 0,8 à 1,2 pour des radiateurs) fait chauffer les vannes plus
-  longtemps, mais condenser mieux.
-- **Toutes vannes fermées** : sur la B2LF, la pompe ne descend pas sous 60 % pour garantir le débit par la
-  **soupape de décharge interne** (notice B2LF). Sur la B2LA, la présence d'un by-pass n'est pas confirmée
-  **[non confirmé]** : on garde alors un radiateur sans tête (question 8). Le guide 2015 recommande aussi une bouteille
-  de découplage contre les cycles courts dans les maisons à faibles besoins.
+- **Ce qui coûte** : sans loi d'eau ni thermostat qui coupe, la chaudière maintient son eau chaude **jour et nuit**,
+  même quand aucune pièce ne demande. On réglera la température d'eau de chaudière aussi bas que le permet le jour le
+  plus froid : vers **55 °C** au départ, pour que les retours restent assez froids pour condenser. On la remontera si
+  une pièce n'atteint pas sa consigne.
+- **Le Vitotrol existant**, s'il y en a un (question 4) : il coupe toute la chaudière dès que **sa** pièce est chaude,
+  et les autres pièces n'ont plus d'eau chaude. Pendant la transition, on règle sa consigne au-dessus de la plus
+  haute consigne des pièces (par exemple 24 °C), pour qu'il ne coupe plus que par grand chaud.
+- **Toutes vannes fermées** : la présence d'une soupape de décharge interne n'est pas confirmée pour la B2LB
+  **[non confirmé]**. On garde un radiateur sans tête (question 8), ou le chauffagiste pose une soupape différentielle
+  (§ 3.5).
 - **Mesurer avant de piloter** : la PR 5 (§ 5) fait tourner le module du § 4 sans sortie. Après deux semaines, on sait
-  combien d'heures par jour aucune pièce ne demande, donc ce que rapporterait le pilotage de la chaudière.
-- La compensation par la température ambiante (`Raumtemperaturaufschaltung`) de la chaudière demande une commande à
-  distance Viessmann avec sonde. Elle ne sert pas ici : ce sont les vannes qui tiennent compte de chaque pièce.
+  combien d'heures par jour aucune pièce ne demande : autant d'heures où la chaudière aurait pu s'arrêter.
 
 ### 3.4 Recommandation
 
-1. **Janvier** : loi d'eau, sans pilotage (§ 3.3).
-2. **Ensuite**, selon la plaque :
-   - **B2LF / B2LH** : relais sec sur la fiche 96 en **verrouillage externe**, piloté par le § 4, si la notice
-     confirme que l'eau chaude sanitaire n'est pas bloquée. Puis **open3e** sur le bus CAN externe, en lecture
-     d'abord, pour voir le brûleur, la modulation et le départ dans Krissvia.
-   - **B2LA (HO1B)** : **optolink-splitter**. Il lit tout, écrit le mode et les consignes du circuit, et garde ViCare.
-     Le contact de la fiche 96 vient en complément, si le chauffagiste confirme son effet en loi d'eau.
-   - **ViCare** en dernier recours, ou pour un simple affichage : le cloud et le quota s'accordent mal avec le
-     principe de Krissvia de rester local.
-3. Le plugin chaudière (PR 7) parle MQTT, comme optolink-splitter et open3e. Il publie des `Sensor` (départ, retour,
-   extérieur, modulation), un `BinarySensor` (brûleur) et des `Number` (consignes, § 2.1). Il ne référence que
-   `Contracts`.
+1. **Janvier** : température constante, sans pilotage (§ 3.3), Vitotrol réglé haut.
+2. **Dès que le bornier est connu** (janvier ou février) : un **relais commandé par Krissvia à la place du
+   Vitotrol 100**, piloté par le module du § 4 (PR 6). C'est là qu'est l'économie : la chaudière s'arrête quand aucune
+   pièce ne demande, ce qu'elle ne sait pas faire seule.
+   - Remplace un **UTDB** : un relais à **contact sec** (Zigbee ou Shelly).
+   - Remplace un **UTA** : le contact commute du 230 V ; un relais calibré pour cela, posé par quelqu'un d'habilité.
+   - **Secours** : si Krissvia ou le relais tombe en panne, la chaudière doit revenir **en demande**, sinon la maison
+     refroidit. Soit le relais est câblé pour que sa position de repos ferme le contact (contact repos), soit il
+     revient seul en marche après un délai (minuterie de retour du relais, réarmée par Krissvia à chaque arrêt).
+3. **Plus tard, facultatif** : **optolink-splitter** pour voir dans Krissvia le brûleur, la modulation et les
+   températures (PR 7, en lecture). Puis, si l'on veut une eau moins chaude par temps doux, une température d'eau
+   commandée (Optolink en écriture, ou extension EA1 en 0-10 V).
+4. **ViCare** seulement si un Vitoconnect est déjà là, et pour l'affichage : le cloud et le quota s'accordent mal
+   avec le principe de Krissvia de rester local.
 
 ### 3.5 Le débit minimal
 
-Quelle que soit l'option, quand toutes les vannes ferment, l'eau doit encore pouvoir circuler : soupape de décharge
-interne de la B2LF, sinon un radiateur sans tête, sinon une soupape différentielle posée par le chauffagiste. Le
-module du § 4 ne garantit rien de ce côté-là : il coupe la demande, pas la pompe.
+Quand toutes les vannes ferment, l'eau doit encore pouvoir circuler : un radiateur sans tête, ou une soupape
+différentielle posée par le chauffagiste, puisque le by-pass interne de la B2LB n'est pas confirmé. Le module du § 4
+ne garantit rien de ce côté-là : il coupe la demande, pas la pompe.
 
 ## 4. Le module « Demande de chauffe » : agréger les pièces pour la chaudière
 
@@ -333,7 +347,7 @@ Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui 
 - Une pièce en Off, fenêtre ouverte (Couper) ou en absence réglée sur Off ne demande pas.
 - **Hors-gel** : une pièce sous 7 °C demande toujours, quel que soit son mode.
 - Une pièce **sans information** (sonde et vannes muettes) ne demande pas. Si **aucune** pièce n'a d'information, la
-  demande est forcée : la chaudière, en loi d'eau, et les vannes, sur leur sonde, se régulent seules. Mieux vaut
+  demande est forcée : la chaudière, à sa température d'eau, et les vannes, sur leur sonde, se régulent seules. Mieux vaut
   chauffer un peu trop qu'une maison froide.
 
 ### 4.2 La règle
@@ -353,9 +367,9 @@ Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui 
 
 | Interface | Ce que fait la demande |
 |---|---|
-| Contact (fiche 96 : verrouillage externe ou thermostat d'ambiance) | un switch (relais sec) : `turn_on` = demande. On le câble pour que le relais **au repos** laisse la chaudière libre (pas de verrouillage) : Krissvia ou le relais en panne, elle retombe sur sa loi d'eau |
-| Interface locale ou cloud (§ 3.2) | demande → mode chauffage normal du circuit ; fin de demande → mode réduit ou veille, selon ce que la régulation offre. Plus tard : la température de départ suit la pièce la plus demandeuse (`Number`, `set_value`) |
-| Aucune (loi d'eau seule, § 3.3) | rien à piloter : le module tourne quand même et publie sa demande. On voit ainsi, avant de câbler quoi que ce soit, combien de fois par jour la chaudière aurait été arrêtée |
+| Contact de thermostat d'ambiance (à la place du Vitotrol 100, § 3.4) | un switch (relais) : `turn_on` = demande, contact fermé. Krissvia ou le relais en panne, la chaudière doit revenir **en demande** : contact repos fermé, ou minuterie de retour du relais (§ 3.4) |
+| Optolink ou cloud (§ 3.2) | demande → programme « chauffage et eau chaude » ; fin de demande → « eau chaude seule ». Plus tard : la température d'eau de chaudière suit la pièce la plus demandeuse (`Number`, `set_value`) |
+| Aucune (température constante, § 3.3) | rien à piloter : le module tourne quand même et publie sa demande. On voit ainsi, avant de câbler quoi que ce soit, combien de fois par jour la chaudière aurait été arrêtée |
 
 ### 4.4 Publication
 
@@ -367,7 +381,7 @@ maintenant)`), testée comme `Tpi` et `Preheat`.
 ## 5. Découpage en PR
 
 Les PR sont ordonnées de la plus petite à la plus grosse, pour être opérationnel **début janvier en mode « Consigne de
-vanne », chaudière en loi d'eau** (§ 3.3). Chacune incrémente `Directory.Build.props` (2ᵉ chiffre, puisque ce sont des
+vanne », chaudière à température constante** (§ 3.3). Chacune incrémente `Directory.Build.props` (2ᵉ chiffre, puisque ce sont des
 nouveautés) et ajoute son entrée au `CHANGELOG.md`. Les numéros de version suivent l'ordre réel de fusion, y compris
 pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chacune sans rien changer à son chauffage.
 
@@ -378,12 +392,12 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 | 3 | **Réglage « actionneur »** | `Actuator` (`Relay` par défaut, `ValveSetpoint`), `ValveEntityIds`, validation, références (`ClimateEntityReferences`) ; dans l'écran du thermostat, le choix de l'actionneur et la liste des vannes. Le moteur ne pilote pas encore les vannes : statut « Actionneur non pris en charge ». **Test de non-régression** : un thermostat lu sans le champ vaut `Relay`, et tous les tests existants passent sans modification | M | oui |
 | 4 | **Moteur : mode « Consigne de vanne »** | consigne, sonde externe (§ 1.4), mode `heat` et `off`, rattrapage à 3 min, délai de vérification de l'inhibiteur pour les vannes, sonde perdue en régulation dégradée, fenêtre, surconsigne du préchauffage, apprentissage de la pente, instantané (puissance = `heating_duty`, chauffe = une vanne en `heat`), série d'historique `heating`, Auto-TPI masqué. Tests du moteur avec un faux bus, comme les tests actuels | M-L | **oui** |
 | 5 | **Demande de chauffe, sans sortie** | le module du § 4, sa carte, son historique ; sortie `none` | M | utile : il mesure la demande dès les premiers jours |
-| 6 | **Demande de chauffe : sortie relais** | sortie vers un switch, après réponse aux questions 1 à 4 et 7 et si le contact existe (§ 3.2) | S | janvier ou février |
-| 7 | **Plugin chaudière** | selon le § 3.4 : interface locale (préférée) ou ViCare. Lecture d'abord (températures, brûleur, modulation), écriture du mode ensuite | L | après l'emménagement |
+| 6 | **Demande de chauffe : sortie relais** | sortie vers un switch qui remplace le Vitotrol 100 (§ 3.4), après réponse aux questions 4 et 7. Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
+| 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme et de la température d'eau ensuite | L | facultatif, après l'emménagement |
 | 8 | **Mode « Ouverture de vanne »** | `ValveOpening`, `Number` des positions dans le plugin, essais préalables sur une vanne (§ 1.3) | M | plus tard, si besoin |
 | 9 | **Correction lente de la consigne** | intégrale sur la consigne envoyée, pour une pièce sans sonde Krissvia (§ 1.4) | S | si besoin |
 
 **Calendrier visé.** PR 1 à 3 avant le 24/12. Le travail sur la PR 2 commence dès qu'une vanne est reçue, sur le
 Zigbee2MQTT de la seconde instance ou un Zigbee2MQTT d'essai. PR 4 avant le 31/12. PR 5 dans la première semaine de
 janvier. À l'emménagement : vannes appairées, thermostats créés en « Consigne de vanne », chaudière laissée sur sa
-propre régulation. Les PR 6 et 7 attendent les réponses du § 0.
+propre régulation, eau vers 55 °C, Vitotrol éventuel réglé haut (§ 3.3). La PR 6 attend la réponse à la question 4.
