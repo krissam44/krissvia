@@ -297,6 +297,18 @@ public sealed class WidgetCatalogTests : IDisposable
     }
 
     [Fact]
+    public void La_demande_de_chauffe_a_la_carte_chaudiere_par_defaut()
+    {
+        var catalogue = WidgetCatalog.Load([WidgetSource.FromDirectory(DossierLivre(), WidgetCatalog.Standard, "/widgets/standard")]);
+        var demande = Entite(EntityKind.Sensor, DeviceClasses.BoilerDemand);
+
+        Assert.Empty(catalogue.Errors);
+        Assert.Equal("chaudiere", WidgetCatalog.BestFor(catalogue, demande)!.Manifest.Id);
+        Assert.Equal("chaudiere", WidgetResolver.ChooseFor(demande, catalogue)!.Manifest.Id);
+        Assert.DoesNotContain(WidgetCatalog.CompatibleWith(catalogue, Entite(EntityKind.Sensor, DeviceClasses.LoadShedding)), w => w.Manifest.Id == "chaudiere");
+    }
+
+    [Fact]
     public void Le_widget_le_plus_precis_vient_d_abord_et_un_local_l_emporte_a_egalite()
     {
         Deposer(Standards, "valeur", Manifeste("valeur"));
@@ -735,6 +747,22 @@ public class DashboardProposalTests
             Catalogue, new HashSet<string> { "switch.radiateur" });
 
         Assert.Equal("switch.prise", sections.Single().Cards.Single().Entity);
+    }
+
+    [Fact]
+    public void La_demande_de_chauffe_a_sa_section_chaudiere_juste_apres_les_thermostats()
+    {
+        RegisteredEntity[] entites =
+        [
+            E("sensor.salon_t", EntityKind.Sensor, "temperature", "s1"),
+            E("sensor.chaudiere_demande_de_chauffe", EntityKind.Sensor, DeviceClasses.BoilerDemand, "chaudiere"),
+            E("climate.salon", EntityKind.Climate, appareil: "t1"),
+        ];
+
+        var sections = DashboardProposal.Propose(entites, Catalogue);
+
+        Assert.Equal(["Thermostats", "Chaudière", "Températures"], sections.Select(s => s.Title));
+        Assert.Equal("sensor.chaudiere_demande_de_chauffe", sections[1].Cards.Single().Entity);
     }
 
     [Fact]

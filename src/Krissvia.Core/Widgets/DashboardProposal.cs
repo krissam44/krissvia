@@ -4,8 +4,8 @@ using Krissvia.Core.Registry;
 namespace Krissvia.Core.Widgets;
 
 /// <summary>
-/// Propose un tableau de bord à partir des entités : une section par famille (thermostats, températures,
-/// interrupteurs, capteurs, énergie), chaque entité avec le widget qui lui va le mieux.
+/// Propose un tableau de bord à partir des entités : une section par famille (thermostats, chaudière,
+/// températures, interrupteurs, capteurs, énergie), chaque entité avec le widget qui lui va le mieux.
 /// </summary>
 /// <remarks>
 /// Repris de la génération automatique de DomoMud, avec deux différences : c'est une <em>proposition</em>, que
@@ -21,6 +21,7 @@ public static class DashboardProposal
     private static readonly Famille[] Familles =
     [
         new("thermostats", "Thermostats", e => e.Kind == EntityKind.Climate),
+        new("chaudiere", "Chaudière", e => e.Kind == EntityKind.Sensor && e.DeviceClass == DeviceClasses.BoilerDemand),
         new("meteo", "Météo", e => e.Kind == EntityKind.Sensor && e.DeviceClass == DeviceClasses.Weather),
         new("presence", "Présence", e => e.Kind == EntityKind.Sensor && e.DeviceClass == DeviceClasses.HomePresence),
         new("reseau", "Internet", e => e.Kind == EntityKind.Sensor && e.DeviceClass is DeviceClasses.InternetConnection or DeviceClasses.NetworkHosts),
