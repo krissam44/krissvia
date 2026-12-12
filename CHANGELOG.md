@@ -4,6 +4,18 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.11.0 — 12/12/2026
+
+**Plugins**
+- Zigbee2MQTT : une tête thermostatique qui a une consigne modifiable et un mode « heat » / « off » devient une
+  **vanne pilotée par consigne** (`heating_valve`, contrat 0.4) : consigne, mode, chauffe en cours, sonde de la tête et
+  sonde utilisée. Ordres : marche, arrêt, consigne (refusée hors bornes ou hors du pas), température externe (la sonde
+  de la pièce, qui remplace celle de la tête). Première étape vers les vannes SONOFF TRV Gen2 (TRV-ZBT) de la maison
+  (`docs/CHAUFFAGE-EAU.md`, PR 2) ; préparé sans vanne réelle, à vérifier à l'installation en janvier.
+- Deux nouvelles mesures : `heat_percentage_hour` (part de chauffe sur l'heure) et `open_window_detected` (fenêtre
+  déduite par la tête, classe à part pour que l'alarme ne la prenne pas pour un contact).
+- La sonde d'une tête thermostatique garde son identifiant. Aucun thermostat ne pilote encore de vanne.
+
 ## 1.10.1 — 12/12/2026
 
 **Thermostats**

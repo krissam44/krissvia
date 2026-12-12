@@ -40,16 +40,43 @@ et pour publier.
 | `switch` (chaque voie : `state`, `state_l1`…) | `switch` | booléen ; ordres `turn_on`, `turn_off`, `toggle` |
 | `light` | `light` | `{"on", "brightness": 0..100}` ; `set_brightness` en % (Zigbee2MQTT compte de 0 à 254) |
 | `cover` | `cover` | `{"state", "position"}` ; `open`, `close`, `stop`, `set_position` |
-| `temperature`, `local_temperature`, `humidity`, `pressure`, `illuminance`, `co2`, `power`, `energy`, `total_energy`, `voltage`, `current`, `battery` | `sensor` | nombre, dans l'unité du contrat (mV → V, mA → A, Wh → kWh, kW → W) ; `energy` et `total_energy` sont des index (`total_increasing`) |
-| `contact`, `occupancy`, `presence`, `water_leak`, `smoke`, `tamper`, `vibration`, `battery_low` | `binary_sensor` | true = état actif : **ouvert**, présence, fuite… |
+| `climate` avec une consigne `occupied_heating_setpoint` modifiable et un `system_mode` qui connaît `heat` et `off` | `heating_valve` (contrat 0.4), identifiant `<ieee>:valve` | `{"target", "mode", "heating", "temperature", "sensor"}` ; `turn_on` / `turn_off` (mode `heat` / `off`), `set_temperature`, et `set_external_temperature` si la tête a une température externe et un choix de sonde |
+| `temperature`, `local_temperature`, `humidity`, `pressure`, `illuminance`, `co2`, `power`, `energy`, `total_energy`, `voltage`, `current`, `battery`, `heat_percentage_hour` (classe `heating_duty`) | `sensor` | nombre, dans l'unité du contrat (mV → V, mA → A, Wh → kWh, kW → W) ; `energy` et `total_energy` sont des index (`total_increasing`) |
+| `contact`, `occupancy`, `presence`, `water_leak`, `smoke`, `tamper`, `vibration`, `battery_low`, `open_window_detected` (classe `window_detected`) | `binary_sensor` | true = état actif : **ouvert**, présence, fuite… |
 | `action` | `event` | « single », « double »… |
 
 **Liste blanche délibérée.** Les réglages (`power_on_behavior`, `child_lock`, consignes, délais) et les
 diagnostics (`linkquality`) ne deviennent pas des entités. Une propriété **modifiable** n'est jamais une
 mesure. On ajoute une propriété à la liste quand un besoin réel apparaît.
 
-Le coordinateur et les appareils désactivés ne sont pas déclarés. Une tête thermostatique (`climate`) ne
-donne que sa sonde : la régulation est au cœur.
+Le coordinateur et les appareils désactivés ne sont pas déclarés. Une tête thermostatique (`climate`) donne sa
+sonde (`local_temperature`, identifiant inchangé) et, si elle peut être arrêtée, une vanne pilotée par consigne : la
+régulation reste au cœur, qui lui envoie la consigne (`docs/CHAUFFAGE-EAU.md`).
+
+## Tête thermostatique SONOFF TRV Gen2 (TRV-ZBT)
+
+Préparée le 12/12/2026 d'après ses exposes documentés (`VanneSonoffTests`, page
+[TRV-ZBT](https://www.zigbee2mqtt.io/devices/TRV-ZBT.html)), **sans vanne réelle** : la première sera montée en
+janvier 2027, directement sur son radiateur (elle calibre sa course sur le corps de vanne). À vérifier alors avec
+son `bridge/devices`.
+
+Entités : la sonde de la tête, la **vanne** (`heating_valve`), la pile, `heat_percentage_hour` (part de chauffe sur
+la dernière heure) et `open_window_detected`. Cette dernière a sa propre classe, `window_detected` : c'est une
+fenêtre **déduite** d'une chute de température, que l'alarme ne doit pas prendre pour un contact.
+
+- **Consigne** : 5 à 30 °C, pas de 0,5 (constante du convertisseur Zigbee2MQTT ; la page ne le montre pas). Une
+  consigne hors bornes ou hors du pas est **refusée**, pas arrondie : l'ordre vérifié du cœur compare la consigne
+  publiée à celle envoyée.
+- **Température externe** : `set_external_temperature` écrit en une fois `external_temperature_input` (arrondie au
+  dixième) et `temperature_sensor_select: remote_temperature` ; `null` remet `local_temperature`. Zigbee2MQTT ne
+  synchronise rien : c'est au cœur de la renvoyer régulièrement.
+- **Pas de `/get`** : la tête dort sur piles et publie d'elle-même.
+- **Restent dans Zigbee2MQTT**, réglés une fois à l'installation : `smart_temperature_control: ON` (la vanne régule
+  par son PID), `open_window` (`OFF` dans une pièce qui a des capteurs d'ouverture, `docs/CHAUFFAGE-EAU.md` § 1.5),
+  `child_lock`, `frost_protection_temperature`, firmware à jour par OTA. `heating_valve_position` et
+  `idle_valve_position` ne deviendront des entités qu'avec le mode « Ouverture de vanne ».
+- **À mesurer sur la vraie vanne** : le pas de consigne réellement accepté, le délai avant `remote_source_offline`
+  quand la température externe cesse d'arriver, et le temps de réponse à un ordre.
 
 ## Module rail DIN SONOFF BASIC-ZB1GSP (disjoncteur commandé)
 

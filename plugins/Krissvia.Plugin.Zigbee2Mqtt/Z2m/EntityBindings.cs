@@ -260,3 +260,131 @@ internal sealed class EvenementBinding(string uniqueId, string? nom, string prop
             ? Element(action)
             : null;
 }
+
+/// <summary>
+/// Tête thermostatique pilotée par consigne (contrat 0.4, <see cref="EntityKind.HeatingValve"/>) : valeur
+/// <c>{"target", "mode", "heating", "temperature", "sensor"}</c>, reconstituée par morceaux comme une lumière.
+/// </summary>
+/// <remarks>
+/// Écrit d'après la page Zigbee2MQTT de la SONOFF TRV-ZBT (12/12/2026), PAS encore relevé sur une vraie vanne : à
+/// vérifier avec son <c>bridge/devices</c> à l'installation (docs/CHAUFFAGE-EAU.md, § 5, PR 2). Pas de <c>/get</c> :
+/// une tête sur piles dort, elle publie d'elle-même ; une demande partirait dans le vide.
+/// </remarks>
+internal sealed class VanneBinding(
+    string uniqueId, string? nom, VanneBinding.Consigne consigne, string proprieteMode, string? proprieteChauffe,
+    string? proprieteTemperature, VanneBinding.Externe? externe)
+    : EntityBinding(uniqueId, nom)
+{
+    /// <summary>La consigne et ses bornes, telles que Zigbee2MQTT les déclare.</summary>
+    public sealed record Consigne(string Propriete, double? Min, double? Max, double? Pas);
+
+    /// <summary>La température externe (valeur à écrire, bornes) et le choix de sonde qui la fait prendre en compte.</summary>
+    public sealed record Externe(string Propriete, double? Min, double? Max, string ProprieteSonde);
+
+    // Valeurs Zigbee2MQTT.
+    public const string ModeHeat = "heat";
+    public const string ModeOff = "off";
+    public const string SondeLocale = "local_temperature";
+    public const string SondeExterne = "remote_temperature";
+    public const string SondeExternePerdue = "remote_source_offline";
+
+    public override EntityDescriptor Descriptor => new()
+    {
+        UniqueId = UniqueId,
+        Kind = EntityKind.HeatingValve,
+        Name = Nom,
+        Min = consigne.Min,
+        Max = consigne.Max,
+        Step = consigne.Pas,
+        Commands = externe is null
+            ? [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature]
+            : [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature, StandardCommands.SetExternalTemperature],
+    };
+
+    public override JsonElement? Lire(JsonElement etat, JsonElement? precedente)
+    {
+        var valeur = new JsonObject();
+        if (precedente is { ValueKind: JsonValueKind.Object } p)
+            foreach (var champ in p.EnumerateObject()) valeur[champ.Name] = JsonNode.Parse(champ.Value.GetRawText());
+
+        var lu = false;
+        void Poser(string champ, JsonNode? v)
+        {
+            valeur[champ] = v;
+            lu = true;
+        }
+
+        if (etat.TryGetProperty(consigne.Propriete, out var c) && c.TryGetDouble(out var cible))
+            Poser(HeatingValveFields.Target, cible);
+        if (etat.TryGetProperty(proprieteMode, out var m) && m.ValueKind == JsonValueKind.String)
+            Poser(HeatingValveFields.Mode, m.GetString());
+        if (proprieteChauffe is not null && etat.TryGetProperty(proprieteChauffe, out var r) && r.ValueKind == JsonValueKind.String)
+            Poser(HeatingValveFields.Heating, r.GetString() == "heat");
+        if (proprieteTemperature is not null && etat.TryGetProperty(proprieteTemperature, out var t) && t.TryGetDouble(out var mesure))
+            Poser(HeatingValveFields.Temperature, mesure);
+        if (externe is not null && etat.TryGetProperty(externe.ProprieteSonde, out var s) && s.ValueKind == JsonValueKind.String &&
+            Sonde(s.GetString()) is { } sonde)
+            Poser(HeatingValveFields.Sensor, sonde);
+
+        return lu ? Element(valeur) : null;
+    }
+
+    private static string? Sonde(string? z2m) => z2m switch
+    {
+        SondeLocale => HeatingValveFields.SensorLocal,
+        SondeExterne => HeatingValveFields.SensorRemote,
+        SondeExternePerdue => HeatingValveFields.SensorRemoteOffline,
+        _ => null,
+    };
+
+    public override OrdreZ2m Commander(string commande, JsonElement? args)
+    {
+        switch (commande)
+        {
+            case StandardCommands.TurnOn:
+                return OrdreZ2m.Ok(new JsonObject { [proprieteMode] = ModeHeat });
+
+            case StandardCommands.TurnOff:
+                return OrdreZ2m.Ok(new JsonObject { [proprieteMode] = ModeOff });
+
+            case StandardCommands.SetTemperature:
+                if (Temperature(args) is not { } t)
+                    return OrdreZ2m.Refus("set_temperature attend {\"temperature\": nombre}");
+                if (HorsBornes(t, consigne.Min, consigne.Max) is { } bornes)
+                    return OrdreZ2m.Refus($"consigne {t} hors des bornes de la vanne ({bornes})");
+                // Le cœur envoie une consigne déjà alignée : l'arrondir ici ferait échouer la vérification de l'ordre.
+                if (consigne.Pas is > 0 and var pas && Math.Abs(t / pas - Math.Round(t / pas)) > 1e-6)
+                    return OrdreZ2m.Refus($"consigne {t} hors du pas de la vanne ({pas})");
+                return OrdreZ2m.Ok(new JsonObject { [consigne.Propriete] = t });
+
+            case StandardCommands.SetExternalTemperature when externe is not null:
+                if (args is not { ValueKind: JsonValueKind.Object } a || !a.TryGetProperty("temperature", out var v))
+                    return OrdreZ2m.Refus("set_external_temperature attend {\"temperature\": nombre ou null}");
+
+                // null : revenir à la sonde de la vanne.
+                if (v.ValueKind == JsonValueKind.Null)
+                    return OrdreZ2m.Ok(new JsonObject { [externe.ProprieteSonde] = SondeLocale });
+                if (!v.TryGetDouble(out var ext))
+                    return OrdreZ2m.Refus("set_external_temperature attend {\"temperature\": nombre ou null}");
+                if (HorsBornes(ext, externe.Min, externe.Max) is { } limites)
+                    return OrdreZ2m.Refus($"température externe {ext} hors des bornes de la vanne ({limites})");
+
+                // Les deux en une fois : la valeur, et le choix de sonde qui la fait prendre en compte.
+                return OrdreZ2m.Ok(new JsonObject
+                {
+                    [externe.Propriete] = Math.Round(ext, 1),
+                    [externe.ProprieteSonde] = SondeExterne,
+                });
+
+            default:
+                return base.Commander(commande, args);
+        }
+    }
+
+    private static double? Temperature(JsonElement? args) =>
+        args is { ValueKind: JsonValueKind.Object } a && a.TryGetProperty("temperature", out var t) && t.TryGetDouble(out var v) ? v : null;
+
+    /// <summary>Les bornes, en texte, si la valeur en sort ; null si elle est dedans (ou s'il n'y a pas de borne).</summary>
+    private static string? HorsBornes(double v, double? min, double? max) =>
+        (min is { } mi && v < mi) || (max is { } ma && v > ma) ? $"{min?.ToString() ?? "…"} à {max?.ToString() ?? "…"}" : null;
+}
