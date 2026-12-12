@@ -126,7 +126,7 @@ l'actionneur.
 | Inertie (coasting) | inchangée | sans objet : la vanne ferme seule au-dessus de sa consigne. Le statut « Inertie » s'affiche encore au-dessus de consigne + seuil haut | gardée : ouverture à 0 % au-dessus du seuil haut |
 | Apprentissage de la pente | puissance ≥ 0,9 | condition remplacée : `running_state = heat`, consigne envoyée ≥ ambiante + 1 °C, et chaudière en demande si elle est pilotée (§ 4). Sans cela, une montée chaudière éteinte fausserait la pente | ouverture ≥ 90 % (même règle que le relais) |
 | Préchauffage (avance) | inchangé | la consigne à venir est envoyée en avance, avec le même calcul (pente apprise, prévision) | inchangé |
-| Préchauffage à pleine puissance (correctif 1.9.1) | 100 % tant que la pièce est à plus de 0,2-0,3 °C sous la consigne à venir | équivalent : **surconsigne**. On envoie consigne à venir + 2 °C (30 °C au plus) tant que la pièce est à plus de 0,3 °C dessous, puis la consigne exacte. Le PID de la vanne ne bride donc pas l'ouverture en approche, et la pente apprise reste mesurée vanne grande ouverte | 100 % d'ouverture, comme le relais |
+| Préchauffage à pleine puissance (correctif proposé le 12/12, à venir) | 100 % tant que la pièce est à plus de 0,2-0,3 °C sous la consigne à venir | équivalent : **surconsigne**. On envoie consigne à venir + 2 °C (30 °C au plus) tant que la pièce est à plus de 0,3 °C dessous, puis la consigne exacte. Le PID de la vanne ne bride donc pas l'ouverture en approche, et la pente apprise reste mesurée vanne grande ouverte | 100 % d'ouverture, comme le relais |
 | Rattrapage | état du relais ≠ ordre, 30 s après | **consigne publiée ≠ consigne envoyée** (ainsi que `system_mode` et le choix de sonde), avec un délai plus long, 3 min : la vanne est un appareil Zigbee en sommeil, elle ne répond pas dans la seconde | ouverture publiée ≠ ouverture envoyée, même délai |
 | Auto-TPI | inchangé | **masqué** : il n'y a ni Kp ni Ki à proposer, puisque la vanne régule | retrouve son sens (u = ouverture, λ = 2 h) ; l'ouverture n'étant pas proportionnelle au débit, le R² risque d'être faible. Le service refuse alors de proposer, comme aujourd'hui |
 | Sonde perdue (failsafe) | coupure (inhibition) | **régulation dégradée** plutôt que coupure : on cesse d'envoyer la température externe, la vanne passe d'elle-même en `remote_source_offline` sur sa propre sonde et garde la consigne. Couper le chauffage d'une maison en janvier pour une sonde muette ferait plus de dégâts | retour au mode « Consigne de vanne » tant que la sonde manque |
@@ -368,8 +368,8 @@ maintenant)`), testée comme `Tpi` et `Preheat`.
 
 Les PR sont ordonnées de la plus petite à la plus grosse, pour être opérationnel **début janvier en mode « Consigne de
 vanne », chaudière en loi d'eau** (§ 3.3). Chacune incrémente `Directory.Build.props` (2ᵉ chiffre, puisque ce sont des
-nouveautés) et ajoute son entrée au `CHANGELOG.md`. Les numéros de version suivent l'ordre réel de fusion, après le
-correctif de préchauffage 1.9.1. Le Pi peut recevoir chacune sans rien changer à son chauffage.
+nouveautés) et ajoute son entrée au `CHANGELOG.md`. Les numéros de version suivent l'ordre réel de fusion, y compris
+pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chacune sans rien changer à son chauffage.
 
 | # | PR | Contenu | Taille | Pour janvier |
 |---|---|---|---|---|
