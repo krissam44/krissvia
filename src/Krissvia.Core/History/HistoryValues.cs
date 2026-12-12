@@ -11,14 +11,14 @@ namespace Krissvia.Core.History;
 /// <item>Un nombre est gardé tel quel ; un booléen en 1 ou 0 (la moyenne d'une heure dit alors la part du temps où
 /// c'était vrai : la part de chauffe d'un radiateur) ; une lumière par son <c>on</c>.</item>
 /// <item>D'un objet, seuls les champs de <see cref="Champs"/> : ceux d'un thermostat (dont l'extérieur et la puissance,
-/// qu'il faut à l'auto-TPI) et la puissance d'un délesteur. Une machine virtuelle ou une alarme ne deviennent pas
+/// qu'il faut à l'auto-TPI), la puissance d'un délesteur et la demande de chauffe. Une machine virtuelle ou une alarme ne deviennent pas
 /// vingt courbes que personne ne regarde.</item>
 /// <item>Un texte ne se trace pas.</item>
 /// </list>
 /// </remarks>
 public static class HistoryValues
 {
-    public static readonly IReadOnlyList<string> Champs = ["temperature", "target", "power", "outdoor_temperature", "humidity", "heating"];
+    public static readonly IReadOnlyList<string> Champs = ["temperature", "target", "power", "outdoor_temperature", "humidity", "heating", "demand"];
 
     public static string Serie(string entityId, string? champ = null) => champ is null ? entityId : $"{entityId}:{champ}";
 

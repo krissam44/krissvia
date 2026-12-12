@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Krissvia.Climate.Boiler;
 using Krissvia.Climate.Presence;
 using Krissvia.Climate.Thermostats;
 using Krissvia.Core.Commands;
@@ -15,6 +16,8 @@ internal sealed partial class ThermostatLoop(
     ThermostatService thermostats,
     ThermostatEngine engine,
     ThermostatEntities entites,
+    BoilerDemandService demande,
+    BoilerDemandEntities demandeEntites,
     AbsenceService absence,
     CoreCommandRouter routeur,
     TimeProvider clock,
@@ -33,6 +36,8 @@ internal sealed partial class ThermostatLoop(
         await absence.LoadAsync(cancellationToken);
         await thermostats.LoadAsync(cancellationToken);
         foreach (var erreur in thermostats.LoadErrors) ConfigurationIllisible(logger, erreur);
+        await demande.LoadAsync(cancellationToken);
+        if (demande.LoadError is { } erreurDemande) ConfigurationIllisible(logger, $"demande de chauffe : {erreurDemande}");
         Demarrage(logger, thermostats.List().Count);
         thermostats.Changed += Reveiller;
         absence.Changed += Reveiller;   // départ, retour, forçage : appliqués tout de suite
@@ -69,6 +74,17 @@ internal sealed partial class ThermostatLoop(
                     TickEnEchec(logger, ex);
                 }
 
+                try
+                {
+                    // La demande de chauffe lit les thermostats qu'on vient de calculer. Désactivée (le Pi), elle ne fait rien.
+                    demande.Tick();
+                    await demandeEntites.PublishAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    DemandeEnEchec(logger, ex);
+                }
+
                 if (await Task.WhenAny(periode, reveil) == periode)
                 {
                     if (!await periode) break;
@@ -94,4 +110,7 @@ internal sealed partial class ThermostatLoop(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Tick des thermostats en échec.")]
     private static partial void TickEnEchec(ILogger logger, Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Passage de la demande de chauffe en échec.")]
+    private static partial void DemandeEnEchec(ILogger logger, Exception ex);
 }

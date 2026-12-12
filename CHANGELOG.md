@@ -4,6 +4,19 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.14.0 — 12/12/2026
+
+**Chauffage à eau**
+- Nouvel écran **Chaudière** : la **demande de chauffe** additionne les pièces qui ont besoin d'eau chaude (une vanne
+  qui chauffe, une pièce sous sa consigne, un préchauffage), avec un poids par pièce et un seuil. Une pièce à plus de
+  1 °C sous sa consigne ou sous le hors-gel déclenche seule ; si aucune pièce ne répond, la demande est forcée.
+  Confirmation de 2 min, marche et arrêt minimaux de 10 min contre les cycles courts. Quatrième étape du chauffage à
+  eau (`docs/CHAUFFAGE-EAU.md`, PR 5).
+- Elle ne commande rien encore : elle est publiée en entité (`sensor.chaudiere_demande_de_chauffe`, classe
+  `boiler_demand`) et historisée, pour voir dès janvier combien de fois la chaudière aurait pu s'arrêter.
+- Désactivée par défaut : sans réglage, elle ne calcule rien et ne déclare aucune entité. Seule l'entrée « Chaudière »
+  apparaît dans le menu, masquable dans sa personnalisation.
+
 ## 1.13.0 — 12/12/2026
 
 **Thermostats**

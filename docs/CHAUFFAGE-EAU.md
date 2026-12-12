@@ -373,8 +373,9 @@ Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui 
 
 ### 4.4 Publication
 
-Un sensor objet publié par le cœur, de classe `boiler_demand` : `{"demand": true, "since": …, "rooms": [{"id", "weight",
-"demanding", "reason"}], "output": "relay" | "setpoint" | "none", "last_order": …}`. Il est historisé et a sa carte
+Un sensor objet publié par le cœur, de classe `boiler_demand` : `{"demand": true, "since": …, "reason", "reason_label",
+"pending_since", "weight", "threshold", "rooms": [{"id", "name", "weight", "demanding", "reason", "reason_label"}], "output":
+"relay" | "setpoint" | "none", "last_order": …}`. Rien n'est déclaré tant que la demande n'a jamais été activée. Il est historisé et a sa carte
 au tableau de bord. La décision est une fonction pure (`BoilerDemand.Decide(état précédent, pièces, réglages,
 maintenant)`), testée comme `Tpi` et `Preheat`.
 
@@ -391,7 +392,7 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 | 2 | **Zigbee2MQTT : la TRV-ZBT** (faite le 12/12/2026 sans vanne réelle ; relevé et mesures en janvier) | `VanneBinding`, liste blanche étendue (§ 2.2), tests sur le `bridge/devices` capté sur une vanne réelle. Mesures sur l'appareil : pas de la consigne, délai de `remote_source_offline`, délai de réponse. Procédure d'installation dans le document : réglages à faire une fois dans Zigbee2MQTT (`smart_temperature_control: ON`, `open_window`, verrouillage, firmware) | S-M | oui |
 | 3 | **Réglage « actionneur »** (fait le 12/12/2026) | `Actuator` (`Relay` par défaut, `ValveSetpoint`), `ValveEntityIds`, validation, références (`ClimateEntityReferences`) ; dans l'écran du thermostat, le choix de l'actionneur et la liste des vannes. Le moteur ne pilote pas encore les vannes : statut « Actionneur non pris en charge ». **Test de non-régression** : un thermostat lu sans le champ vaut `Relay`, et tous les tests existants passent sans modification | M | oui |
 | 4 | **Moteur : mode « Consigne de vanne »** (fait le 12/12/2026 ; sans inhibiteur pour les vannes, voir § 1.3) | consigne, sonde externe (§ 1.4), mode `heat` et `off`, rattrapage à 3 min, délai de vérification de l'inhibiteur pour les vannes, sonde perdue en régulation dégradée, fenêtre, surconsigne du préchauffage, apprentissage de la pente, instantané (puissance = `heating_duty`, chauffe = une vanne en `heat`), série d'historique `heating`, Auto-TPI masqué. Tests du moteur avec un faux bus, comme les tests actuels | M-L | **oui** |
-| 5 | **Demande de chauffe, sans sortie** | le module du § 4, sa carte, son historique ; sortie `none` | M | utile : il mesure la demande dès les premiers jours |
+| 5 | **Demande de chauffe, sans sortie** (faite le 12/12/2026 : écran Chaudière, entité `sensor.chaudiere_demande_de_chauffe` ; pas encore de carte dédiée au tableau de bord) | le module du § 4, sa carte, son historique ; sortie `none` | M | utile : il mesure la demande dès les premiers jours |
 | 6 | **Demande de chauffe : sortie relais** | sortie vers un switch qui remplace le Vitotrol 100 (§ 3.4), après réponse aux questions 4 et 7. Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
 | 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme et de la température d'eau ensuite | L | facultatif, après l'emménagement |
 | 8 | **Mode « Ouverture de vanne »** | `ValveOpening`, `Number` des positions dans le plugin, essais préalables sur une vanne (§ 1.3) | M | plus tard, si besoin |

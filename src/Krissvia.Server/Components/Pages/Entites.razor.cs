@@ -106,7 +106,7 @@ public partial class Entites : IDisposable
     private bool AHistorique(RegisteredEntity e) => e.Kind switch
     {
         EntityKind.Switch or EntityKind.Light or EntityKind.BinarySensor or EntityKind.Climate => true,
-        EntityKind.Sensor => e.DeviceClass == DeviceClasses.LoadShedding || Etats.Get(e.EntityId) is not { } s || s.TryGetNumber(out _),
+        EntityKind.Sensor => e.DeviceClass is DeviceClasses.LoadShedding or DeviceClasses.BoilerDemand || Etats.Get(e.EntityId) is not { } s || s.TryGetNumber(out _),
         _ => false,
     };
 

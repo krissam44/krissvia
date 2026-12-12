@@ -95,7 +95,9 @@ builder.Services.AddSingleton<Krissvia.Core.Supervision.PublicIpWatch>();   // n
 builder.Services.AddSingleton<ThermostatEngine>();
 builder.Services.AddSingleton<ThermostatService>();
 builder.Services.AddSingleton<AutoTpiService>();   // proposé, jamais appliqué seul (docs/AUTO-TPI.md)
-builder.Services.AddSingleton<ThermostatEntities>();   // les thermostats en entités climate
+builder.Services.AddSingleton<ThermostatEntities>();
+builder.Services.AddSingleton<Krissvia.Climate.Boiler.BoilerDemandService>();   // demande de chauffe (chauffage à eau)
+builder.Services.AddSingleton<Krissvia.Climate.Boiler.BoilerDemandEntities>();   // les thermostats en entités climate
 builder.Services.AddSingleton<DesiredSwitchStates>();
 builder.Services.AddSingleton<LoadShedder>();
 builder.Services.AddSingleton<LoadSheddingService>();

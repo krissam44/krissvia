@@ -143,6 +143,9 @@ public static class DeviceClasses
     /// <summary>sensor dont la valeur est un OBJET : l'état du délesteur, publié par le cœur (puissance, seuils, délestés).</summary>
     public const string LoadShedding = "load_shedding";
 
+    /// <summary>Demande de chauffe de la maison, publiée par le cœur (objet, docs/CHAUFFAGE-EAU.md § 4.4).</summary>
+    public const string BoilerDemand = "boiler_demand";
+
     /// <summary>sensor dont la valeur est un libellé (tarif en cours…), pas un nombre.</summary>
     public const string Enum = "enum";
 
