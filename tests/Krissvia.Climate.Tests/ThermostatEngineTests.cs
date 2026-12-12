@@ -241,6 +241,42 @@ public class ThermostatEngineTests
     }
 
     [Fact]
+    public async Task Loin_de_la_consigne_le_prechauffage_chauffe_a_pleine_puissance_tout_le_cycle()
+    {
+        // 1 °C à gagner × 30 min/°C = 30 min, il en reste 30 : préchauffage. Le TPI seul donnerait 0,6 × 1 = 60 %,
+        // alors que l'avance suppose la pleine puissance : la pièce arriverait trop froide au créneau.
+        var b = new Banc();
+        b.Mesurer(19);
+
+        var s = await b.DemarrerAsync(Banc.Salon(AvecPlanning));
+        Assert.Equal(ThermostatStatus.Preheating, s.Status);
+        Assert.Equal(1.0, s.Power);
+
+        b.Mesurer(19.2);
+        s = await b.AvancerAsync(TimeSpan.FromMinutes(9));
+        Assert.Equal(1.0, s.Power);
+        Assert.Equal(0, b.Ordres(StandardCommands.TurnOff));   // pas d'arrêt à 60 % du cycle
+        Assert.Equal(0, s.Integral);                            // puissance saturée : rien ne s'accumule
+    }
+
+    [Fact]
+    public async Task Pres_de_la_consigne_le_prechauffage_rend_la_main_au_tpi_sans_attendre_la_fin_du_cycle()
+    {
+        var b = new Banc();
+        b.Mesurer(18.5);
+        await b.DemarrerAsync(Banc.Salon(AvecPlanning));
+        await b.AvancerAsync(TimeSpan.FromMinutes(3));
+
+        b.Mesurer(19.8);
+        var s = await b.AvancerAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(ThermostatStatus.Preheating, s.Status);
+        Assert.Equal(20, s.Target);
+        Assert.InRange(s.Power, 0.05, 0.2);                      // 0,6 × 0,2 : le TPI module de nouveau
+        Assert.InRange(s.Integral, 0, 0.001);                    // les 3 min à pleine puissance ne comptent pas
+    }
+
+    [Fact]
     public async Task Suspendre_le_planning_libere_le_prechauffage_engage()
     {
         var b = new Banc();

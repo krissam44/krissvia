@@ -157,4 +157,5 @@ météo** (écran de configuration, onglet Général) :
   chauffe en avance de (consigne à venir − ambiante) × pente, la pente (min/°C) étant apprise sur les montées à
   pleine puissance. Par froid annoncé pendant la montée, la pente s'allonge : `Ki × (consigne − extérieur)` est la
   part de puissance qui sert à tenir la consigne, le reste sert à monter, et la durée suit l'inverse de ce reste
-  (facteur borné à [0,5 ; 3]). Statut « Préchauffage » pendant ce temps ; avance de 3 h au plus.
+  (facteur borné à [0,5 ; 3]). Statut « Préchauffage » pendant ce temps ; avance de 3 h au plus. Comme la pente,
+  la montée se fait à pleine puissance : le TPI ne reprend la main qu'à 0,3 °C de la consigne visée (1.16.2).
