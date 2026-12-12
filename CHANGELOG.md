@@ -4,6 +4,14 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.9.1 — 12/12/2026
+
+**Thermostats**
+- Documentation (`docs/CHAUFFAGE-EAU.md`) : conception du chauffage à eau pour la maison (vannes SONOFF TRV Gen2,
+  chaudière Viessmann Vitodens 222-W). Questions à poser, ce que la vanne expose réellement dans Zigbee2MQTT,
+  réglage « actionneur » par thermostat (Relais par défaut, inchangé), ajouts au contrat, options de pilotage de la
+  chaudière, module de demande de chauffe et découpage en PR. Aucun changement de comportement.
+
 ## 1.9.0 — 09/12/2026
 
 **Tableau de bord**
