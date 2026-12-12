@@ -29,7 +29,7 @@ public static class Ecran
     private static readonly IReadOnlyDictionary<string, string> CouleursStatuts = new Dictionary<string, string>
     {
         ["heating"] = "#FF5722", ["preheating"] = "#AB47BC", ["coasting"] = "#26C6DA", ["idle"] = "#66BB6A", ["off"] = "#546E7A",
-        ["inhibited"] = "#FFA726", ["window_open"] = "#42A5F5", ["sensor_lost"] = Rouge, ["unknown_switch"] = Rouge,
+        ["inhibited"] = "#FFA726", ["window_open"] = "#42A5F5", ["sensor_lost"] = Rouge, ["unknown_switch"] = Rouge, ["unsupported_actuator"] = Rouge,
     };
 
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");

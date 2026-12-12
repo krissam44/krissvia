@@ -49,7 +49,12 @@ Seuls la sonde et les radiateurs sont obligatoires ; le reste prend les valeurs 
 ```
 
 Chaque entité est vérifiée au registre **avec sa famille** (sonde = `sensor`, radiateur = `switch`,
-ouverture = `binary_sensor`) : un thermostat qui vise un appareil inexistant est refusé à la saisie.
+vanne = `heating_valve`, ouverture = `binary_sensor`) : un thermostat qui vise un appareil inexistant est refusé à la saisie.
+
+`actuator` dit ce que pilote le thermostat : `relay` (par défaut, et pour tout thermostat enregistré avant ce champ)
+avec `switch_entity_ids`, ou `valve_setpoint` avec `valve_entity_ids` (têtes thermostatiques, `docs/CHAUFFAGE-EAU.md`).
+L'autre liste doit être vide. Le moteur ne pilote pas encore les vannes : un tel thermostat ne commande rien et son
+`status` vaut `unsupported_actuator`.
 
 Planning : `"schedule_active": true` et
 
@@ -241,7 +246,7 @@ Ce dont un tableau de bord ou un widget a besoin (WIDGETS.md §8) : les entités
 
 **Thermostats** : chaque thermostat est aussi l'entité `climate.{nom}` (intégration `coeur.thermostats`).
 `extra` porte `modes` (`[{"id": "comfort", "label": "Confort"}, …]`, à afficher tels quels), `min_target`,
-`max_target`, `target_step`, `radiators` et `configuration` (chemin de l'écran de réglage, `/thermostats/{id}`) ;
+`max_target`, `target_step`, `radiators` (radiateurs et vannes) et `configuration` (chemin de l'écran de réglage, `/thermostats/{id}`) ;
 l'état est un objet : `temperature`, `humidity` (si l'appareil de la sonde en mesure une), `outdoor_temperature`
 (mesurée), `outdoor_forecast` (moyenne prévue sur 2 h quand l'anticipation météo est active, voir PLUGINS-PYTHON.md §7),
 `target`, `target_adjusted`, `mode`, `schedule_active`, `heating`, `power` (part de chauffe du cycle TPI, 0 à 1),

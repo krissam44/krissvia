@@ -28,6 +28,7 @@ public sealed class ClimateEntityReferences(
 
             Ajouter("sonde", t.TemperatureEntityId);
             foreach (var s in t.SwitchEntityIds) Ajouter("radiateur", s);
+            foreach (var v in t.ValveEntityIds) Ajouter("vanne", v);
             Ajouter("sonde extérieure", t.OutdoorTemperatureEntityId);
             Ajouter("prévision", t.ForecastEntityId);
             foreach (var o in t.Openings) Ajouter("ouverture", o);

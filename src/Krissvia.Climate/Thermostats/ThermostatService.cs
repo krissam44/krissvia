@@ -101,6 +101,8 @@ public sealed partial class ThermostatService(IConfigurationStore store, IEntity
         await VerifierEntiteAsync(thermostat.TemperatureEntityId, EntityKind.Sensor, "sonde intérieure", ct);
         foreach (var radiateur in thermostat.SwitchEntityIds)
             await VerifierEntiteAsync(radiateur, EntityKind.Switch, "radiateur", ct);
+        foreach (var vanne in thermostat.ValveEntityIds)
+            await VerifierEntiteAsync(vanne, EntityKind.HeatingValve, "vanne", ct);
         await VerifierPiloteUniqueAsync(thermostat.SwitchEntityIds, ct);
         if (thermostat.OutdoorTemperatureEntityId is { } exterieure)
             await VerifierEntiteAsync(exterieure, EntityKind.Sensor, "sonde extérieure", ct);
