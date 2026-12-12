@@ -246,16 +246,58 @@ public class BoilerDemandTests
         public BoilerDemandService Service { get; }
         public BoilerDemandEntities Entites { get; }
         public Ecrivain Ecrivain { get; } = new();
+        public ScriptedCommander Bus { get; } = new();
 
         public Banc()
         {
-            var bus = new ScriptedCommander();
-            Moteur = new ThermostatEngine(Etats, Registre, bus, new ThermostatInhibitor(bus), Horloge);
+            Moteur = new ThermostatEngine(Etats, Registre, Bus, new ThermostatInhibitor(Bus), Horloge);
             Thermostats = new ThermostatService(Magasin, Registre, Moteur);
-            Service = new BoilerDemandService(Magasin, Thermostats, Moteur, Horloge);
+            Service = new BoilerDemandService(Magasin, Thermostats, Moteur, Registre, Etats, Bus, Horloge);
             Entites = new BoilerDemandEntities(Service, Registre, Ecrivain);
         }
+
+        /// <summary>Un thermostat « Salon » (sonde et radiateur) et le relais qui remplace le thermostat d'ambiance.</summary>
+        public async Task<(string Sonde, string Radiateur, string Relais)> InstallerAsync(ThermostatMode mode, double piece)
+        {
+            static DeviceDescriptor Appareil(string id, EntityKind genre, string? classe = null) =>
+                new() { UniqueId = id, Name = id, Entities = [new EntityDescriptor { UniqueId = $"{id}:e", Kind = genre, DeviceClass = classe }] };
+            await Registre.RegisterAsync("z2m",
+            [
+                Appareil("sonde", EntityKind.Sensor, DeviceClasses.Temperature),
+                Appareil("rad", EntityKind.Switch),
+                Appareil("contact", EntityKind.Switch),
+            ]);
+            var liste = await Registre.ListAsync();
+            string Id(string appareil) => liste.Single(e => e.UniqueId == $"{appareil}:e").EntityId;
+
+            await Thermostats.SaveAsync(new ThermostatSettings
+            {
+                Id = "salon", Name = "Salon", TemperatureEntityId = Id("sonde"), SwitchEntityIds = [Id("rad")], ManualMode = mode,
+            });
+            Etats.Set(Id("sonde"), piece, Horloge.GetUtcNow());
+            return (Id("sonde"), Id("rad"), Id("contact"));
+        }
+
+        /// <summary>Un passage complet de la boucle : thermostats, demande, relais.</summary>
+        public async Task PasserAsync(TimeSpan? apres = null)
+        {
+            if (apres is { } d) Horloge.Advance(d);
+            await Moteur.TickAsync();
+            Service.Tick();
+            await Service.ApplyAsync();
+        }
+
+        /// <summary>Les ordres envoyés au relais de la chaudière : commande et origine.</summary>
+        public List<(string Commande, string Origine)> Ordres(string relais) =>
+            [.. Bus.Envoyes.Where(e => e.EntityId == relais).Select(e => (e.Command, e.Origin))];
     }
+
+    /// <summary>Sortie relais, sans confirmation ni temps minimaux : chaque passage décide.</summary>
+    private static BoilerDemandSettings Relais(string relais, bool inverse = false) => Reglages with
+    {
+        Output = BoilerOutput.Relay, RelayEntityId = relais, RelayInverted = inverse,
+        ConfirmationSeconds = 0, MinOnMinutes = 0, MinOffMinutes = 0,
+    };
 
     [Fact]
     public async Task Desactivee_elle_ne_calcule_ni_ne_publie_rien()
@@ -263,9 +305,11 @@ public class BoilerDemandTests
         var b = new Banc();
 
         b.Service.Tick();
+        await b.Service.ApplyAsync();
         await b.Entites.PublishAsync();
 
         Assert.Null(b.Service.LastTickAt);
+        Assert.Empty(b.Bus.Envoyes);
         Assert.Empty(b.Ecrivain.Ecrits);
         Assert.Empty(await b.Registre.ListAsync());   // aucune entité déclarée : rien n'apparaît sur le Pi
     }
@@ -324,5 +368,152 @@ public class BoilerDemandTests
         var etat = BoilerDemandEntities.Etat(Reglages, new BoilerDemandState(true, T0, null, DemandReasons.Threshold), []);
 
         Assert.Contains(("sensor.d:demand", (double?)1), HistoryValues.Extraire("sensor.d", etat));
+    }
+
+    // ── La sortie relais (PR 6) ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Le_relais_suit_la_demande_et_n_ecrit_que_sur_changement()
+    {
+        var b = new Banc();
+        var (sonde, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais));
+
+        await b.PasserAsync();   // 2 °C sous la consigne : demande
+        await b.PasserAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal([(StandardCommands.TurnOn, "chaudiere")], b.Ordres(relais));
+
+        b.Etats.Set(sonde, 21.0, b.Horloge.GetUtcNow());   // la pièce est chaude ; le radiateur finit son cycle TPI
+        for (var i = 0; i < 70; i++) await b.PasserAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal([(StandardCommands.TurnOn, "chaudiere"), (StandardCommands.TurnOff, "chaudiere")], b.Ordres(relais));
+        Assert.Equal((relais, false, false, true), (b.Service.LastOrder!.EntityId, b.Service.LastOrder.Demand, b.Service.LastOrder.RelayOn, b.Service.LastOrder.Accepted));
+    }
+
+    [Fact]
+    public async Task Cable_sur_le_contact_repos_le_relais_s_eteint_pour_demander()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais, inverse: true));
+
+        await b.PasserAsync();
+
+        Assert.Equal([(StandardCommands.TurnOff, "chaudiere")], b.Ordres(relais));
+        Assert.True(b.Service.LastOrder!.Demand);
+    }
+
+    [Fact]
+    public async Task Au_demarrage_une_piece_froide_garde_la_chaudiere_en_marche_sans_attendre_la_confirmation()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais) with { ConfirmationSeconds = 120, MinOffMinutes = 10 });
+
+        await b.PasserAsync();
+
+        Assert.True(b.Service.State.Demand);
+        Assert.Equal([(StandardCommands.TurnOn, "chaudiere")], b.Ordres(relais));
+    }
+
+    [Fact]
+    public async Task Au_demarrage_sans_besoin_la_chaudiere_s_arrete_sans_attendre_la_marche_minimale()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Off, 18);
+        await b.Service.SaveAsync(Relais(relais) with { MinOnMinutes = 10 });
+
+        await b.PasserAsync();
+
+        Assert.False(b.Service.State.Demand);
+        Assert.Equal([(StandardCommands.TurnOff, "chaudiere")], b.Ordres(relais));
+    }
+
+    [Fact]
+    public async Task Un_relais_qui_n_a_pas_suivi_est_rattrape_apres_30_s()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais));
+        await b.PasserAsync();
+
+        b.Etats.Set(relais, false, b.Horloge.GetUtcNow());   // coupé à la main
+        await b.PasserAsync(TimeSpan.FromSeconds(20));
+        Assert.Single(b.Ordres(relais));   // trop tôt : le relais a pu ne pas encore publier
+
+        await b.PasserAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal((StandardCommands.TurnOn, "chaudiere:rattrapage"), b.Ordres(relais)[^1]);
+
+        b.Etats.Set(relais, true, b.Horloge.GetUtcNow(), disponible: false);   // indisponible : on ne sait rien de son contact
+        await b.PasserAsync(TimeSpan.FromMinutes(5));
+        Assert.Equal(2, b.Ordres(relais).Count);
+    }
+
+    [Fact]
+    public async Task Un_ordre_refuse_est_renvoye_30_s_plus_tard()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais));
+        b.Bus.Respond = (id, _) => id == relais ? CommandOutcome.Unreachable : CommandOutcome.Accepted;
+
+        await b.PasserAsync();
+        await b.PasserAsync(TimeSpan.FromSeconds(10));
+        Assert.Single(b.Ordres(relais));
+        Assert.False(b.Service.LastOrder!.Accepted);
+
+        b.Bus.Respond = (_, _) => CommandOutcome.Accepted;
+        await b.PasserAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(2, b.Ordres(relais).Count);
+        Assert.True(b.Service.LastOrder!.Accepted);
+    }
+
+    [Fact]
+    public async Task Retirer_la_sortie_laisse_le_relais_en_demande_puis_ne_le_commande_plus()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Off, 18);
+        await b.Service.SaveAsync(Relais(relais, inverse: true));
+        await b.PasserAsync();
+        Assert.Equal([(StandardCommands.TurnOn, "chaudiere")], b.Ordres(relais));   // contact repos : allumé = pas de demande
+
+        await b.Service.SaveAsync(Relais(relais, inverse: true) with { Enabled = false });
+        await b.PasserAsync(TimeSpan.FromMinutes(5));
+
+        // Relâché : la chaudière reprend sa propre régulation au lieu de rester arrêtée.
+        Assert.Equal((StandardCommands.TurnOff, "chaudiere:liberation"), b.Ordres(relais)[^1]);
+        Assert.Equal(2, b.Ordres(relais).Count);
+    }
+
+    [Fact]
+    public async Task Le_relais_doit_etre_un_interrupteur_connu_qu_aucun_thermostat_ne_pilote()
+    {
+        var b = new Banc();
+        var (sonde, radiateur, _) = await b.InstallerAsync(ThermostatMode.Off, 18);
+
+        Assert.Contains("n'existe pas", (await Assert.ThrowsAsync<BoilerDemandValidationException>(() => b.Service.SaveAsync(Relais("switch.inconnu")))).Message);
+        Assert.Contains("n'est pas un interrupteur", (await Assert.ThrowsAsync<BoilerDemandValidationException>(() => b.Service.SaveAsync(Relais(sonde)))).Message);
+        Assert.Contains("Salon", (await Assert.ThrowsAsync<BoilerDemandValidationException>(() => b.Service.SaveAsync(Relais(radiateur)))).Message);
+        Assert.Contains("relais", Assert.Throws<ArgumentException>(() => (Reglages with { Output = BoilerOutput.Relay }).Validate()).Message);
+    }
+
+    [Fact]
+    public async Task L_entite_dit_la_sortie_et_le_dernier_ordre()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        await b.Service.SaveAsync(Relais(relais, inverse: true));
+        await b.PasserAsync();
+
+        await b.Entites.PublishAsync();
+
+        var valeur = b.Ecrivain.Ecrits[^1].Value;
+        Assert.Equal("relay", valeur.GetProperty("output").GetString());
+        Assert.Equal(relais, valeur.GetProperty("relay").GetString());
+        Assert.True(valeur.GetProperty("relay_inverted").GetBoolean());
+        var ordre = valeur.GetProperty("last_order");
+        Assert.True(ordre.GetProperty("demand").GetBoolean());
+        Assert.False(ordre.GetProperty("relay_on").GetBoolean());
+        Assert.True(ordre.GetProperty("accepted").GetBoolean());
     }
 }

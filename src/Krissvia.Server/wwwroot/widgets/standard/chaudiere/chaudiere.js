@@ -13,7 +13,7 @@ function heure(instant) {
 /**
  * Demande de chauffe de la chaudière (docs/CHAUFFAGE-EAU.md § 4.4) : en demande ou au repos, depuis quand et pourquoi,
  * le poids des pièces qui demandent face au seuil, et la liste des pièces. Tout vient de l'entité publiée par le cœur :
- * la carte ne décide rien, et tant que la sortie vaut « none » elle ne commande rien non plus.
+ * la carte ne décide rien. Avec une sortie relais, son pied dit le dernier ordre donné à la chaudière.
  */
 class KvChaudiere extends KvWidget {
     static historique = "chaudiere";
@@ -31,7 +31,16 @@ class KvChaudiere extends KvWidget {
         .point { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         /* La raison cède la place avant le nom de la pièce. */
         .piece-l .r { flex: 0 1000 auto; min-width: 0; margin-left: auto; font-size: .7rem; color: var(--kv-text-secondary, #777); overflow: hidden; text-overflow: ellipsis; }
-        .attente { color: ${ORANGE}; }`;
+        .attente { color: ${ORANGE}; }
+        .refus { color: var(--kv-error, #d33); }`;
+
+    /** Le pied d'une chaudière commandée par relais : le dernier ordre, ou son refus. */
+    relais(ordre) {
+        if (!ordre) return `<div class="detail bas">Relais : aucun ordre depuis le démarrage.</div>`;
+        if (!ordre.accepted) return `<div class="detail bas refus">Relais : ordre refusé à ${heure(ordre.at)}, renvoyé toutes les 30 s.</div>`;
+        const rattrape = String(ordre.origin ?? "").endsWith(":rattrapage") ? " (rattrapé)" : "";
+        return `<div class="detail bas">Relais : ${ordre.demand ? "chaudière en marche" : "chaudière arrêtée"} à ${heure(ordre.at)}${rattrape}.</div>`;
+    }
 
     rendu() {
         const entite = this._entities.chaudiere;
@@ -68,7 +77,8 @@ class KvChaudiere extends KvWidget {
                     <span class="r">${esc(p.reason_label ?? "")}</span>
                 </div>`).join("");
 
-        const sortie = v.output && v.output !== "none" ? "" : `<div class="detail bas">Mesure seule : aucune sortie vers la chaudière.</div>`;
+        const sortie = v.output === "relay" ? this.relais(v.last_order)
+            : `<div class="detail bas">Mesure seule : aucune sortie vers la chaudière.</div>`;
         const cadre = demande ? `box-shadow: inset 0 0 0 1px ${FLAMME}55, 0 4px 20px ${FLAMME}22;` : "";
         return `<div class="carte" style="border-radius:12px;${cadre}">${entete}${raison}${attente}${jauge}<div class="pieces">${liste}</div>${sortie}</div>`;
     }

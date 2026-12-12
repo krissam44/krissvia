@@ -1,4 +1,5 @@
 using Krissvia.Climate.Alarm;
+using Krissvia.Climate.Boiler;
 using Krissvia.Climate.DeviceSchedules;
 using Krissvia.Climate.LoadShedding;
 using Krissvia.Climate.Thermostats;
@@ -47,6 +48,7 @@ public class ReferencesEntitesTests
             Appareil("linky", "Linky", EntityKind.Sensor, DeviceClasses.ApparentPower),
             Appareil("porte", "Porte", EntityKind.BinarySensor, DeviceClasses.Opening),
             Appareil("sirene", "Sirène", EntityKind.Switch),
+            Appareil("contact", "Contact chaudière", EntityKind.Switch),
         ]);
         string Id(string appareil) => registre.Loaded.Single(e => e.UniqueId == $"{appareil}:e").EntityId;
         await registre.ListAsync();
@@ -54,12 +56,14 @@ public class ReferencesEntitesTests
         var bus = new ScriptedCommander();
         var horloge = new FakeTimeProvider(new DateTimeOffset(2026, 10, 22, 8, 0, 0, TimeSpan.Zero));
         var inhibiteur = new ThermostatInhibitor(bus);
-        var thermostats = new ThermostatService(magasin, registre, new ThermostatEngine(new FakeStateReader(), registre, bus, inhibiteur, horloge));
+        var moteur = new ThermostatEngine(new FakeStateReader(), registre, bus, inhibiteur, horloge);
+        var thermostats = new ThermostatService(magasin, registre, moteur);
         var delesteur = new LoadShedder(bus, inhibiteur, horloge);
         var programmations = new DeviceScheduleService(magasin, registre, thermostats,
             new DeviceScheduleEngine(bus, delesteur, new DesiredSwitchStates(), horloge));
         var delestage = new LoadSheddingService(magasin, registre, new FakeStateReader(), thermostats, delesteur, horloge);
         var alarme = new AlarmService(magasin, horloge);
+        var chaudiere = new BoilerDemandService(magasin, thermostats, moteur, registre, new FakeStateReader(), bus, horloge);
 
         await thermostats.SaveAsync(new ThermostatSettings { Id = "salon", Name = "Salon", TemperatureEntityId = Id("sonde"), SwitchEntityIds = [Id("rad")] });
         await programmations.SaveAsync(new DeviceSchedule { Id = "bureau", Name = "Bureau", SwitchEntityIds = [Id("prise")] });
@@ -72,11 +76,17 @@ public class ReferencesEntitesTests
         });
         await alarme.SaveSettingsAsync(new AlarmSettings { Enabled = true, Sensors = [new AlarmSensor(Id("porte"))], Sirens = [Id("sirene")] });
 
-        var references = await new ClimateEntityReferences(thermostats, programmations, delestage, alarme).GetReferencesAsync();
+        await chaudiere.SaveAsync(new BoilerDemandSettings
+        {
+            Enabled = true, Rooms = [new BoilerRoom("salon")], Output = BoilerOutput.Relay, RelayEntityId = Id("contact"),
+        });
+
+        var references = await new ClimateEntityReferences(thermostats, programmations, delestage, alarme, chaudiere).GetReferencesAsync();
 
         Assert.Equal(
         [
             ("Alarme", "capteur", Id("porte")), ("Alarme", "sirène", Id("sirene")),
+            ("Chaudière", "relais", Id("contact")),
             ("Délestage", "puissance", Id("linky")), ("Délestage Cumulus", "à couper", Id("cumulus")),
             ("Programmation Bureau", "équipement", Id("prise")),   // la programmation désactivée ne pilote rien : pas vérifiée
             ("Thermostat Salon", "radiateur", Id("rad")), ("Thermostat Salon", "sonde", Id("sonde")),

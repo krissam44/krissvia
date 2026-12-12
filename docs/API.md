@@ -266,6 +266,12 @@ Valeur : `enabled`, `power` (VA lus), `source`, `source_unavailable`, `subscript
 `restore_threshold`, `shedding`, `shed` et `unconfirmed` (`[{"id", "name"}]`), `devices`. Pas d'ordre : il se règle dans
 son écran (et `/api/load-shedding`).
 
+**Demande de chauffe** : publiée par le cœur, une fois activée, comme l'entité `sensor` de classe `boiler_demand`
+(intégration `coeur.chaudiere`, `sensor.chaudiere_demande_de_chauffe`). Valeur : `demand`, `since`, `reason`,
+`reason_label`, `pending_since`, `weight`, `threshold`, `rooms`, `output` (`none` ou `relay`), `relay`, `relay_inverted`,
+`last_order` (`CHAUFFAGE-EAU.md` § 4.4). Pas d'ordre : elle se règle dans l'écran Chaudière. Ses ordres au relais
+portent l'origine `chaudiere` dans le journal.
+
 **Flux** (`/api/live`, WebSocket) : à la connexion, `{"type": "entities", "entities": […]}` ; puis
 `{"type": "states", "states": {"switch.cave_chauffe_eau": {…état…}}}` à chaque changement, et de nouveau
 `entities` quand le registre change (entité ajoutée, renommée, désactivée). Les changements sont regroupés : un

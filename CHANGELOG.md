@@ -4,6 +4,22 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.16.0 — 12/12/2026
+
+**Chauffage à eau**
+- La demande de chauffe peut **commander la chaudière** par un relais posé à la place du thermostat d'ambiance
+  (Vitotrol 100) : la chaudière s'arrête quand aucune pièce ne demande. Écran Chaudière, « Sortie vers la chaudière » :
+  le relais (un interrupteur à contact sec), et « câblé sur le contact repos » pour le câblage sûr, où un relais éteint
+  ou en panne laisse la chaudière en demande. Cinquième étape du chauffage à eau (`docs/CHAUFFAGE-EAU.md`, PR 6).
+- Ordre seulement sur changement. Un ordre refusé est renvoyé 30 s plus tard, et un relais qui n'a pas suivi est
+  rattrapé. Au démarrage, une pièce froide n'arrête pas la chaudière le temps de la confirmation.
+- Retirer la sortie, changer de relais ou désactiver la demande remet d'abord l'ancien relais en demande : la
+  chaudière reprend sa propre régulation au lieu de rester arrêtée.
+- L'écran, l'entité et la carte Chaudière disent le dernier ordre donné au relais, et son refus éventuel. Le relais
+  figure parmi les entités vérifiées par la supervision.
+- Aucun effet sans réglage : la sortie vaut « aucune » par défaut, et rien ne change sur le Pi. Le câblage attend
+  le type de thermostat installé et l'accord du chauffagiste (questions 4 et 7).
+
 ## 1.15.0 — 12/12/2026
 
 **Tableau de bord**

@@ -27,8 +27,9 @@
     @if (Service.LastTickAt is null)
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-            La demande de chauffe additionne les pièces qui ont besoin d'eau chaude. Elle ne commande encore rien : elle montre
-            quand la chaudière pourrait s'arrêter. Activez-la ci-dessous, avec les thermostats des radiateurs à eau.
+            La demande de chauffe additionne les pièces qui ont besoin d'eau chaude. Sans sortie, elle ne commande rien : elle
+            montre quand la chaudière pourrait s'arrêter. Avec un relais à la place du thermostat d'ambiance, elle arrête la
+            chaudière quand aucune pièce ne demande. Activez-la ci-dessous, avec les thermostats des radiateurs à eau.
         </MudText>
     }
     else
@@ -55,7 +56,37 @@
         </MudSimpleTable>
         <MudText Typo="Typo.caption" Class="mud-text-secondary">
             Poids des pièces qui demandent : @Nombre(_pieces.Where(p => p.Demanding).Sum(p => p.Weight)), seuil @Nombre(Service.Settings.Threshold).
-            Sortie : aucune pour l'instant, la chaudière n'est pas commandée.
+            @if (Service.Settings.DrivenRelay is null)
+            {
+                <span>Sortie : aucune, la chaudière n'est pas commandée.</span>
+            }
+        </MudText>
+    }
+
+    @if (Service.Settings.DrivenRelay is { } relais)
+    {
+        <MudText Typo="Typo.body2" Class="mt-2">
+            Relais : @NomEntite(relais)@(Service.Settings.RelayInverted ? " (contact repos)" : "").
+            @if (_ordre is { } o)
+            {
+                <span>
+                    Dernier ordre à @Heure(o.At) : @(o.RelayOn ? "allumer" : "éteindre") (@(o.Demand ? "demande" : "pas de demande"))@(o.Origin.EndsWith(":rattrapage", StringComparison.Ordinal) ? ", le relais n'avait pas suivi" : "").
+                </span>
+                @if (!o.Accepted)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Error">Refusé par le plugin : renvoyé toutes les 30 s.</MudText>
+                }
+            }
+            else
+            {
+                <span>Aucun ordre envoyé depuis le démarrage.</span>
+            }
+        </MudText>
+    }
+    else if (_ordre is { Origin: var origine } dernier && origine.EndsWith(":liberation", StringComparison.Ordinal))
+    {
+        <MudText Typo="Typo.body2" Color="@(dernier.Accepted ? Color.Default : Color.Error)" Class="mt-2">
+            @NomEntite(dernier.EntityId) n'est plus commandé : laissé en demande à @Heure(dernier.At)@(dernier.Accepted ? "" : " — ordre refusé, vérifiez qu'il ne bloque pas la chaudière").
         </MudText>
     }
 </MudPaper>
@@ -103,6 +134,40 @@
         <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.MarcheMin" Label="Marche minimale (min)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="10 par défaut" /></MudItem>
         <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.ArretMin" Label="Arrêt minimal (min)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="10 par défaut ; le hors-gel passe outre" /></MudItem>
     </MudGrid>
+
+    <MudText Typo="Typo.subtitle1" Class="mt-4">Sortie vers la chaudière</MudText>
+    <MudGrid Class="mt-1">
+        <MudItem xs="12" sm="4">
+            <MudSelect T="BoilerOutput" @bind-Value="_m.Sortie" Label="Sortie" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="BoilerOutput.None">Aucune (mesure seule)</MudSelectItem>
+                <MudSelectItem Value="BoilerOutput.Relay">Relais à la place du thermostat d'ambiance</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        @if (_m.Sortie == BoilerOutput.Relay)
+        {
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" @bind-Value="_m.Relais" Label="Relais" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           HelperText="Un interrupteur à contact sec, sur les bornes du Vitotrol 100">
+                    @foreach (var e in _interrupteurs)
+                    {
+                        <MudSelectItem Value="e.EntityId">@e.DisplayName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSwitch T="bool" @bind-Value="_m.Inverse" Color="Color.Primary" Label="Câblé sur le contact repos (relais éteint = demande)" />
+            </MudItem>
+        }
+    </MudGrid>
+    @if (_m.Sortie == BoilerOutput.Relay)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+            Si Krissvia ou le relais tombe en panne, la chaudière doit revenir en demande, sinon la maison refroidit. Câblez le
+            relais sur son contact repos (et cochez ci-dessus), ou réglez dans le relais un retour automatique en marche. Le
+            raccordement au bornier de la chaudière se fait avec l'accord du chauffagiste (docs/CHAUFFAGE-EAU.md § 3.4).
+            Retirer la sortie laisse le relais en demande.
+        </MudAlert>
+    }
 
     <MudStack Row="true" Class="mt-4" Spacing="2">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnregistrerAsync">Enregistrer</MudButton>
