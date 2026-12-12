@@ -28,6 +28,8 @@ public static class EntityIdGenerator
         EntityKind.Cover => "cover",
         EntityKind.Event => "event",
         EntityKind.Climate => "climate",
+        EntityKind.HeatingValve => "valve",
+        EntityKind.Number => "number",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

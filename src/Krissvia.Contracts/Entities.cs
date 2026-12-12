@@ -20,6 +20,22 @@ public enum EntityKind
     /// statut…), modes disponibles dans <c>extra</c>.
     /// </summary>
     Climate,
+
+    /// <summary>
+    /// Tête thermostatique de radiateur PILOTÉE PAR CONSIGNE, publiée par un plugin (contrat 0.4). Valeur : un objet
+    /// <c>{"target", "mode", "heating", "temperature", "sensor"}</c> (voir <see cref="HeatingValveFields"/>). Distincte
+    /// de <see cref="Climate"/> : une vanne n'est pas un thermostat Krissvia, c'est ce qu'un thermostat pilote.
+    /// Commandes : <c>turn_on</c> (régule), <c>turn_off</c> (arrêt, hors-gel de la vanne), <c>set_temperature</c>,
+    /// <c>set_external_temperature</c>.
+    /// </summary>
+    HeatingValve,
+
+    /// <summary>
+    /// Valeur numérique RÉGLABLE (contrat 0.4) : une ouverture de vanne, une correction de sonde, une température de
+    /// départ de chaudière. Valeur : un nombre ; commande <c>set_value</c>. Bornes et pas dans
+    /// <see cref="EntityDescriptor.Min"/>, <see cref="EntityDescriptor.Max"/> et <see cref="EntityDescriptor.Step"/>.
+    /// </summary>
+    Number,
 }
 
 public enum StateClass
@@ -58,6 +74,18 @@ public sealed record EntityDescriptor
 
     /// <summary>Données propres au plugin, opaques pour le cœur (adresse IP, canal…).</summary>
     public IReadOnlyDictionary<string, JsonElement>? Extra { get; init; }
+
+    /// <summary>
+    /// Valeur minimale acceptée : celle d'un <see cref="EntityKind.Number"/>, ou la consigne d'une
+    /// <see cref="EntityKind.HeatingValve"/> (contrat 0.4). Facultative ; le plugin refuse de toute façon une valeur hors bornes.
+    /// </summary>
+    public double? Min { get; init; }
+
+    /// <summary>Valeur maximale acceptée (voir <see cref="Min"/>).</summary>
+    public double? Max { get; init; }
+
+    /// <summary>Pas des valeurs acceptées (0,5 °C, 1 %…), voir <see cref="Min"/>. Absent : toute valeur entre les bornes.</summary>
+    public double? Step { get; init; }
 }
 
 /// <summary>Un appareil physique et ses entités.</summary>
@@ -223,6 +251,59 @@ public static class DeviceClasses
 
     /// <summary>binary_sensor : true = vibration détectée.</summary>
     public const string Vibration = "vibration";
+
+    /// <summary>number : ouverture d'une vanne, en % (0 = fermée).</summary>
+    public const string ValvePosition = "valve_position";
+
+    /// <summary>sensor : part du temps passé à chauffer, en % (sur la dernière heure pour une tête thermostatique).</summary>
+    public const string HeatingDuty = "heating_duty";
+
+    /// <summary>
+    /// binary_sensor : true = fenêtre ouverte DÉDUITE par un appareil (chute rapide de température vue par une tête
+    /// thermostatique), pas un contact. Distincte d'<see cref="Opening"/>, que l'alarme et la supervision prennent pour
+    /// un vrai capteur d'ouverture.
+    /// </summary>
+    public const string WindowDetected = "window_detected";
+}
+
+/// <summary>
+/// Champs de la valeur d'une <see cref="EntityKind.HeatingValve"/> (contrat 0.4), et leurs valeurs possibles.
+/// Exemple : <c>{"target": 19.5, "mode": "heat", "heating": true, "temperature": 21.0, "sensor": "remote"}</c>.
+/// </summary>
+public static class HeatingValveFields
+{
+    /// <summary>Consigne de la vanne, en °C.</summary>
+    public const string Target = "target";
+
+    /// <summary>Mode : <see cref="ModeHeat"/>, <see cref="ModeOff"/> ou <see cref="ModeAuto"/>.</summary>
+    public const string Mode = "mode";
+
+    /// <summary>Booléen : la vanne chauffe en ce moment (elle est ouverte pour atteindre sa consigne).</summary>
+    public const string Heating = "heating";
+
+    /// <summary>Température mesurée par la sonde de la vanne, en °C.</summary>
+    public const string Temperature = "temperature";
+
+    /// <summary>
+    /// Sonde sur laquelle la vanne régule : <see cref="SensorLocal"/>, <see cref="SensorRemote"/> ou
+    /// <see cref="SensorRemoteOffline"/>. Absent si le modèle n'accepte pas de température externe.
+    /// </summary>
+    public const string Sensor = "sensor";
+
+    /// <summary>Régule sur sa consigne.</summary>
+    public const string ModeHeat = "heat";
+
+    /// <summary>Arrêtée ; la vanne garde son propre hors-gel.</summary>
+    public const string ModeOff = "off";
+
+    /// <summary>Suit son planning interne : la consigne envoyée ne tient que jusqu'à son prochain changement.</summary>
+    public const string ModeAuto = "auto";
+
+    public const string SensorLocal = "local";
+    public const string SensorRemote = "remote";
+
+    /// <summary>La température externe ne lui parvient plus : la vanne est revenue d'elle-même sur sa sonde.</summary>
+    public const string SensorRemoteOffline = "remote_offline";
 }
 
 /// <summary>Unités normalisées : le plugin convertit, le cœur ne reçoit que celles-ci.</summary>
@@ -265,6 +346,14 @@ public static class StandardCommands
     public const string SetTarget = "set_target";
     public const string AdjustTarget = "adjust_target";
     public const string SetSchedule = "set_schedule";
+
+    // heating_valve (contrat 0.4) : turn_on (régule), turn_off (arrêt) ; consigne args {"temperature": 19.5} ;
+    // température externe args {"temperature": 21.3}, ou {"temperature": null} pour revenir à la sonde de la vanne.
+    public const string SetTemperature = "set_temperature";
+    public const string SetExternalTemperature = "set_external_temperature";
+
+    // number (contrat 0.4) : args {"value": 40}
+    public const string SetValue = "set_value";
 
     // alarme (sensor de classe alarm, publié par le cœur) : args {"code": "1234"}, toujours. Un code faux est refusé
     // comme partout ailleurs, et compte pour le blocage.
