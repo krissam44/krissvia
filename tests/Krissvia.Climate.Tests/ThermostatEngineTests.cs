@@ -919,6 +919,25 @@ public class ThermostatEngineTests
     }
 
     [Fact]
+    public async Task Un_thermostat_a_vannes_ne_commande_rien_tant_que_le_moteur_ne_sait_pas_les_piloter()
+    {
+        var b = new Banc();
+        b.Mesurer(17);   // froid : un thermostat à relais chaufferait
+
+        var s = await b.DemarrerAsync(Banc.Salon(t => t with
+        {
+            Actuator = HeatingActuator.ValveSetpoint, SwitchEntityIds = [], ValveEntityIds = ["valve.vanne_salon"],
+        }));
+        s = await b.AvancerAsync(TimeSpan.FromMinutes(15));
+
+        Assert.Equal(ThermostatStatus.UnsupportedActuator, s.Status);
+        Assert.Equal(17, s.Temperature);
+        Assert.Equal(20, s.Target);
+        Assert.False(s.Heating);
+        Assert.Empty(b.Commandes.Sent);
+    }
+
+    [Fact]
     public async Task Un_radiateur_que_le_plugin_ne_declare_plus_est_signale()
     {
         var b = new Banc();
@@ -943,6 +962,25 @@ public class ThermostatEngineTests
 
         Assert.False(b.Inhibiteur.IsInhibited("salon"));
         Assert.Null(b.Moteur.GetSnapshot("salon"));
+    }
+
+    [Fact]
+    public async Task Passer_des_relais_aux_vannes_leve_les_coupures_du_thermostat()
+    {
+        var b = new Banc();
+        b.Mesurer(17);
+        await b.DemarrerAsync(Banc.Salon());
+        await b.AvancerAsync(TimeSpan.FromMinutes(61));   // sonde muette : radiateur coupé
+        Assert.True(b.Inhibiteur.IsInhibited("salon"));
+
+        await b.Moteur.ConfigureAsync([Banc.Salon(t => t with
+        {
+            Actuator = HeatingActuator.ValveSetpoint, SwitchEntityIds = [], ValveEntityIds = ["valve.vanne_salon"],
+        })]);
+        var s = await b.TickAsync();
+
+        Assert.Equal(ThermostatStatus.UnsupportedActuator, s.Status);
+        Assert.False(b.Inhibiteur.IsInhibited("salon"));
     }
 
     [Fact]

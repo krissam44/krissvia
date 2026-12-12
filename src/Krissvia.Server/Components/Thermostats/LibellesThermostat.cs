@@ -14,7 +14,7 @@ internal static class LibellesThermostat
 
     public static Color Couleur(ThermostatStatus statut) => statut switch
     {
-        ThermostatStatus.SensorLost or ThermostatStatus.UnknownSwitch => Color.Error,
+        ThermostatStatus.SensorLost or ThermostatStatus.UnknownSwitch or ThermostatStatus.UnsupportedActuator => Color.Error,
         ThermostatStatus.Inhibited or ThermostatStatus.WindowOpen => Color.Warning,
         ThermostatStatus.Heating => Color.Secondary,
         ThermostatStatus.Preheating => Color.Tertiary,

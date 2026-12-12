@@ -52,7 +52,7 @@ internal static class PresentationThermostat
         "off" => "#546e7a",
         "inhibited" => "#ffa726",
         "window_open" => "#42a5f5",
-        "sensor_lost" or "unknown_switch" => "#ef5350",
+        "sensor_lost" or "unknown_switch" or "unsupported_actuator" => "#ef5350",
         _ => Gris,
     };
 

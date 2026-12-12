@@ -128,7 +128,7 @@ public sealed class ThermostatEntities(
                     ["min_target"] = JsonSerializer.SerializeToElement(ThermostatService.MinTarget),
                     ["max_target"] = JsonSerializer.SerializeToElement(ThermostatService.MaxTarget),
                     ["target_step"] = JsonSerializer.SerializeToElement(TargetStep),
-                    ["radiators"] = JsonSerializer.SerializeToElement(t.SwitchEntityIds.Count),
+                    ["radiators"] = JsonSerializer.SerializeToElement(t.SwitchEntityIds.Count + t.ValveEntityIds.Count),
                     // Écran de réglage du thermostat, pour le bouton « paramètres » d'un widget.
                     ["configuration"] = JsonSerializer.SerializeToElement($"/thermostats/{t.Id}"),
                 },

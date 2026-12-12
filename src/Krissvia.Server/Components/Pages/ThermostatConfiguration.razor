@@ -32,14 +32,35 @@ else if (_m is not null && _planning is not null)
                                       HelperText="@(Creation ? "Minuscules, chiffres, « _ » et « - ». Il ne change plus ensuite : l'API l'utilise." : "Utilisé par l'API, ne change pas.")" />
                     </MudItem>
                     <MudItem xs="12" md="6">
-                        <MudSelect Dense="true" T="string" @bind-SelectedValues="_m.Radiateurs" MultiSelection="true" Label="Radiateurs"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Interrupteurs pilotés ensemble ; ceux déclarés « Radiateur » dans Entités viennent en tête"
-                                   MultiSelectionTextFunc="@(v => string.Join(", ", v.Select(Nom)))">
-                            @foreach (var e in Options(_interrupteurs, _m.Radiateurs.ToArray()))
-                            {
-                                <MudSelectItem Value="e.EntityId">@Libelle(e)</MudSelectItem>
-                            }
+                        <MudSelect Dense="true" T="HeatingActuator" @bind-Value="_m.Actionneur" Label="Actionneur" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   HelperText="@(_m.Relais ? "Relais tout-ou-rien, par cycles de chauffe" : "Têtes thermostatiques : Krissvia décide de la consigne, la vanne régule. Pas encore pilotées : prochaine version")">
+                            <MudSelectItem Value="HeatingActuator.Relay">Relais</MudSelectItem>
+                            <MudSelectItem Value="HeatingActuator.ValveSetpoint">Consigne de vanne</MudSelectItem>
                         </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        @if (_m.Relais)
+                        {
+                            <MudSelect Dense="true" T="string" @bind-SelectedValues="_m.Radiateurs" MultiSelection="true" Label="Radiateurs"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Interrupteurs pilotés ensemble ; ceux déclarés « Radiateur » dans Entités viennent en tête"
+                                       MultiSelectionTextFunc="@(v => string.Join(", ", v.Select(Nom)))">
+                                @foreach (var e in Options(_interrupteurs, _m.Radiateurs.ToArray()))
+                                {
+                                    <MudSelectItem Value="e.EntityId">@Libelle(e)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
+                        else
+                        {
+                            <MudSelect Dense="true" T="string" @bind-SelectedValues="_m.Vannes" MultiSelection="true" Label="Vannes"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Têtes thermostatiques pilotées ensemble (deux radiateurs dans la même pièce)"
+                                       MultiSelectionTextFunc="@(v => string.Join(", ", v.Select(Nom)))">
+                                @foreach (var e in Options(_vannes, _m.Vannes.ToArray()))
+                                {
+                                    <MudSelectItem Value="e.EntityId">@Libelle(e)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
                     </MudItem>
                     <MudItem xs="12" md="6">
                         <MudSelect Dense="true" T="string" @bind-Value="_m.Sonde" Label="Sonde intérieure" Variant="Variant.Outlined" Margin="Margin.Dense"
@@ -148,7 +169,7 @@ else if (_m is not null && _planning is not null)
             </MudTabPanel>
 
             <MudTabPanel Text="Régulation" Icon="@Icons.Material.Filled.Tune">
-                @if (!Creation)
+                @if (!Creation && _m.Relais)
                 {
                     <AutoTpiPanel ThermostatId="@Id" TpiChanged="TpiApplique" />
                 }
@@ -159,6 +180,12 @@ else if (_m is not null && _planning is not null)
                     Pente de chauffe @Pente. Corrigée par la prévision météo quand le thermostat en a une. Avance de @(Preheat.MaxMinutes / 60) h au plus.
                 </MudText>
 
+                @if (!_m.Relais)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                        Avec des vannes, c'est la vanne qui régule : les coefficients, le cycle et l'inertie ci-dessous ne servent qu'aux relais.
+                    </MudAlert>
+                }
                 <MudText Typo="Typo.subtitle2" Class="mud-text-secondary mb-2">Régulation proportionnelle</MudText>
                 <MudGrid>
                     <MudItem xs="12" sm="6"><MudNumericField @bind-Value="_m.Kp" Label="Coefficient Kp" Step="0.05" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="0,6 recommandé : réaction à l'écart intérieur" /></MudItem>

@@ -19,6 +19,12 @@ public enum ThermostatStatus
     /// </summary>
     UnknownSwitch,
 
+    /// <summary>
+    /// Le thermostat pilote des vannes, que le moteur ne sait pas encore piloter (docs/CHAUFFAGE-EAU.md, PR 4) : il ne
+    /// commande rien et l'écran le dit. Faute de configuration au même titre qu'un radiateur inconnu.
+    /// </summary>
+    UnsupportedActuator,
+
     /// <summary>Coupé par une inhibition extérieure (délestage).</summary>
     Inhibited,
 
@@ -220,6 +226,16 @@ public sealed class ThermostatEngine(
         double? prevue = t.ForecastAnticipation && t.ForecastEntityId is { } prevision
             ? OutdoorForecast.Anticipated(states.Get(prevision), maintenant)
             : null;
+        // Vannes : rien n'est encore piloté (PR 4). On montre la pièce, sans toucher à rien : ni ordre, ni inhibition.
+        // Un thermostat passé des relais aux vannes ne doit pas laisser ses anciens radiateurs coupés par sa fenêtre.
+        if (t.Actuator != HeatingActuator.Relay)
+        {
+            inhibitor.Lift(t.Id, InhibitionReasons.FenetreOuverte);
+            inhibitor.Lift(t.Id, InhibitionReasons.SondePerdue);
+            return new ThermostatSnapshot(t.Id, ThermostatStatus.UnsupportedActuator, mode, cible, interieur, exterieur,
+                0, false, 0, [], [], Away: absent);
+        }
+
         var inconnus = await RadiateursInconnusAsync(t, ct);
 
         var pente = _pentes.GetValueOrDefault(t.Id) ?? new HeatingSlope(Preheat.DefaultMinutesPerDegree, null);

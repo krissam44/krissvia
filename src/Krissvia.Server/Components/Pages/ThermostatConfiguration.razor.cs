@@ -33,6 +33,7 @@ public partial class ThermostatConfiguration
     private IReadOnlyList<RegisteredEntity> _entites = [];
     private List<RegisteredEntity> _sondes = [];
     private List<RegisteredEntity> _interrupteurs = [];
+    private List<RegisteredEntity> _vannes = [];
     private List<RegisteredEntity> _ouvertures = [];
     private List<RegisteredEntity> _previsions = [];
 
@@ -53,6 +54,7 @@ public partial class ThermostatConfiguration
             .OrderByDescending(e => e.IntegrationId == Krissvia.Core.Commands.CoreIntegrations.RoomAverages)];
         // Les interrupteurs déclarés « Radiateur » dans l'écran Entités viennent en tête.
         _interrupteurs = [.. actives.Where(e => e.Kind == EntityKind.Switch).OrderByDescending(EntityUsages.IsRadiator)];
+        _vannes = actives.Where(e => e.Kind == EntityKind.HeatingValve).ToList();
         _ouvertures = actives.Where(e => e.Kind == EntityKind.BinarySensor).ToList();
         _previsions = actives.Where(e => e.Kind == EntityKind.Sensor && e.DeviceClass == DeviceClasses.Weather).ToList();
 
@@ -172,7 +174,10 @@ public partial class ThermostatConfiguration
         public string Id { get; set; } = "";
         public string Name { get; set; } = "";
         public string Sonde { get; set; } = "";
+        public HeatingActuator Actionneur { get; set; } = Defaut.Actuator;
         public IReadOnlyCollection<string> Radiateurs { get; set; } = [];
+        public IReadOnlyCollection<string> Vannes { get; set; } = [];
+        public bool Relais => Actionneur == HeatingActuator.Relay;
         public string SondeExterieure { get; set; } = Aucune;
         public IReadOnlyCollection<string> Ouvertures { get; set; } = [];
         public string Prevision { get; set; } = Aucune;
@@ -202,7 +207,9 @@ public partial class ThermostatConfiguration
             Id = t.Id,
             Name = t.Name,
             Sonde = t.TemperatureEntityId,
+            Actionneur = t.Actuator,
             Radiateurs = t.SwitchEntityIds.ToHashSet(),
+            Vannes = t.ValveEntityIds.ToHashSet(),
             SondeExterieure = t.OutdoorTemperatureEntityId ?? Aucune,
             Ouvertures = t.Openings.ToHashSet(),
             Prevision = t.ForecastEntityId ?? Aucune,
@@ -234,7 +241,10 @@ public partial class ThermostatConfiguration
             Id = Id.Trim(),
             Name = Name.Trim(),
             TemperatureEntityId = Sonde,
-            SwitchEntityIds = Radiateurs.ToList(),
+            Actuator = Actionneur,
+            // Une seule des deux listes compte : l'autre, gardée à l'écran le temps d'hésiter, n'est pas enregistrée.
+            SwitchEntityIds = Relais ? Radiateurs.ToList() : [],
+            ValveEntityIds = Relais ? [] : Vannes.ToList(),
             OutdoorTemperatureEntityId = string.IsNullOrEmpty(SondeExterieure) ? null : SondeExterieure,
             // L'ancien capteur unique passe dans la liste : un seul endroit à lire désormais.
             OpeningEntityId = null,

@@ -4,6 +4,19 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.12.0 — 12/12/2026
+
+**Thermostats**
+- Nouveau réglage **Actionneur** dans l'onglet Général : « Relais » (par défaut) ou « Consigne de vanne », avec la
+  liste des têtes thermostatiques à piloter ensemble. Les thermostats existants restent à relais, sans rien changer.
+  Deuxième étape du chauffage à eau (`docs/CHAUFFAGE-EAU.md`, PR 3).
+- Le moteur ne pilote pas encore les vannes : un thermostat à vannes montre la pièce et sa consigne, ne commande rien
+  et s'affiche « Vannes pas encore pilotées ». Passer un thermostat des relais aux vannes lève ses coupures (fenêtre,
+  sonde muette) : ses anciens radiateurs ne restent pas bloqués.
+- Avec des vannes, l'onglet Régulation masque l'Auto-TPI et prévient que coefficients, cycle et inertie ne servent
+  qu'aux relais.
+- API : `actuator` et `valve_entity_ids` ; la supervision des références connaît les vannes.
+
 ## 1.11.0 — 12/12/2026
 
 **Plugins**

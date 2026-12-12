@@ -60,6 +60,22 @@ public enum WindowAction
     FrostProtection = 2,
 }
 
+/// <summary>
+/// Ce que pilote un thermostat (docs/CHAUFFAGE-EAU.md, § 1.2). Un thermostat enregistré avant ce réglage n'en a pas :
+/// il vaut <see cref="Relay"/>, et suit exactement la même régulation qu'avant.
+/// </summary>
+public enum HeatingActuator
+{
+    /// <summary>Des relais tout-ou-rien (<see cref="ThermostatSettings.SwitchEntityIds"/>), par cycles TPI.</summary>
+    Relay = 0,
+
+    /// <summary>
+    /// Des têtes thermostatiques (<see cref="ThermostatSettings.ValveEntityIds"/>) : Krissvia décide de la consigne, la
+    /// vanne régule. Pas encore piloté par le moteur (PR 4) : statut « Actionneur non pris en charge ».
+    /// </summary>
+    ValveSetpoint = 1,
+}
+
 /// <summary>Paramètres de la régulation TPI (valeurs par défaut de DomoMud).</summary>
 public sealed record TpiSettings
 {
@@ -107,8 +123,17 @@ public sealed record ThermostatSettings
     /// <summary>Sonde intérieure (sensor, °C).</summary>
     public required string TemperatureEntityId { get; init; }
 
-    /// <summary>Radiateurs : switches pilotés ensemble.</summary>
+    /// <summary>Ce que pilote le thermostat : des relais (par défaut) ou des têtes thermostatiques.</summary>
+    public HeatingActuator Actuator { get; init; } = HeatingActuator.Relay;
+
+    /// <summary>Radiateurs : switches pilotés ensemble. Vide pour un thermostat à vannes.</summary>
     public required IReadOnlyList<string> SwitchEntityIds { get; init; }
+
+    /// <summary>
+    /// Têtes thermostatiques (entités <c>heating_valve</c>, contrat 0.4) pilotées ensemble, pour un thermostat à vannes
+    /// (<see cref="HeatingActuator.ValveSetpoint"/>) : deux radiateurs dans le séjour. Vide pour un thermostat à relais.
+    /// </summary>
+    public IReadOnlyList<string> ValveEntityIds { get; init; } = [];
 
     /// <summary>Sonde extérieure, pour le feed-forward. Facultative.</summary>
     public string? OutdoorTemperatureEntityId { get; init; }
@@ -209,7 +234,17 @@ public sealed record ThermostatSettings
     {
         if (string.IsNullOrWhiteSpace(Id)) throw new ArgumentException("Thermostat sans identifiant.");
         if (string.IsNullOrWhiteSpace(TemperatureEntityId)) throw new ArgumentException($"{Id} : sonde intérieure manquante.");
-        if (SwitchEntityIds.Count == 0) throw new ArgumentException($"{Id} : aucun radiateur à piloter.");
+        if (Actuator == HeatingActuator.Relay)
+        {
+            if (SwitchEntityIds.Count == 0) throw new ArgumentException($"{Id} : aucun radiateur à piloter.");
+            if (ValveEntityIds.Count > 0) throw new ArgumentException($"{Id} : un thermostat à relais ne pilote pas de vanne.");
+        }
+        else
+        {
+            if (ValveEntityIds.Count == 0) throw new ArgumentException($"{Id} : aucune vanne à piloter.");
+            if (SwitchEntityIds.Count > 0) throw new ArgumentException($"{Id} : un thermostat à vannes ne pilote pas de relais.");
+        }
+
         if (Tpi.CycleSeconds <= 0) throw new ArgumentException($"{Id} : durée de cycle invalide.");
         if (Tpi.CoastingHigh > 0 && Tpi.CoastingLow >= Tpi.CoastingHigh)
             throw new ArgumentException($"{Id} : le seuil bas d'inertie doit être inférieur au seuil haut.");

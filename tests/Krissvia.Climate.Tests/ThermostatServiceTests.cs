@@ -13,6 +13,7 @@ public class ThermostatServiceTests
     private const string Sonde = "sensor.sonde_salon_temperature";
     private const string Radiateur = "switch.radiateur_salon";
     private const string Fenetre = "binary_sensor.fenetre_salon_contact";
+    private const string Vanne = "valve.vanne_salon";
 
     /// <summary>Le stockage en mémoire : sa version SQLite est testée dans Krissvia.Persistence.Tests.</summary>
     private sealed class MagasinEnMemoire : IConfigurationStore
@@ -60,6 +61,12 @@ public class ThermostatServiceTests
                 {
                     UniqueId = "rad", Name = "Radiateur salon",
                     Entities = [new EntityDescriptor { UniqueId = "rad:s", Kind = EntityKind.Switch, Commands = [StandardCommands.TurnOn, StandardCommands.TurnOff] }],
+                },
+                new DeviceDescriptor
+                {
+                    UniqueId = "vanne", Name = "Vanne salon",
+                    Entities = [new EntityDescriptor { UniqueId = "vanne:v", Kind = EntityKind.HeatingValve, Min = 5, Max = 30, Step = 0.5,
+                        Commands = [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature] }],
                 },
                 new DeviceDescriptor
                 {
@@ -140,6 +147,68 @@ public class ThermostatServiceTests
 
         var ex = await Assert.ThrowsAsync<ThermostatValidationException>(() =>
             b.Service.SaveAsync(Salon() with { TemperatureEntityId = sonde, SwitchEntityIds = [radiateur] }));
+
+        Assert.Contains(message, ex.Message);
+        Assert.Empty(b.Magasin.Documents);
+    }
+
+    // ── Actionneur ───────────────────────────────────────────────────────────
+
+    private static ThermostatSettings SalonAVannes() =>
+        Salon() with { Actuator = HeatingActuator.ValveSetpoint, SwitchEntityIds = [], ValveEntityIds = [Vanne] };
+
+    [Fact]
+    public async Task Un_thermostat_enregistre_avant_l_actionneur_reste_a_relais()
+    {
+        var b = new Banc();
+        await b.Service.SaveAsync(Salon());
+        var cle = (ThermostatService.Collection, "salon");
+        Assert.Contains("\"actuator\":\"relay\"", b.Magasin.Documents[cle]);
+
+        // Le JSON d'avant : ni « actuator » ni « valve_entity_ids ».
+        b.Magasin.Documents[cle] = b.Magasin.Documents[cle].Replace("\"actuator\":\"relay\",", "").Replace(",\"valve_entity_ids\":[]", "");
+        Assert.DoesNotContain("actuator", b.Magasin.Documents[cle]);
+        Assert.DoesNotContain("valve_entity_ids", b.Magasin.Documents[cle]);
+        var relu = b.Redemarrer();
+        await relu.LoadAsync();
+
+        var t = relu.Get("salon")!;
+        Assert.Equal(HeatingActuator.Relay, t.Actuator);
+        Assert.Equal([Radiateur], t.SwitchEntityIds);
+        Assert.Empty(t.ValveEntityIds);
+        Assert.Empty(relu.LoadErrors);
+    }
+
+    [Fact]
+    public async Task Un_thermostat_a_vannes_est_enregistre_et_relu()
+    {
+        var b = new Banc();
+        await b.Service.SaveAsync(SalonAVannes());
+
+        var json = b.Magasin.Documents[(ThermostatService.Collection, "salon")];
+        Assert.Contains("\"actuator\":\"valve_setpoint\"", json);
+        Assert.Contains($"\"valve_entity_ids\":[\"{Vanne}\"]", json);
+
+        var relu = b.Redemarrer();
+        await relu.LoadAsync();
+        var t = relu.Get("salon")!;
+        Assert.Equal(HeatingActuator.ValveSetpoint, t.Actuator);
+        Assert.Equal([Vanne], t.ValveEntityIds);
+        Assert.Empty(t.SwitchEntityIds);
+    }
+
+    [Theory]
+    [InlineData(HeatingActuator.ValveSetpoint, new string[0], new string[0], "aucune vanne")]
+    [InlineData(HeatingActuator.ValveSetpoint, new[] { Radiateur }, new[] { Vanne }, "ne pilote pas de relais")]
+    [InlineData(HeatingActuator.Relay, new[] { Radiateur }, new[] { Vanne }, "ne pilote pas de vanne")]
+    [InlineData(HeatingActuator.ValveSetpoint, new string[0], new[] { Radiateur }, "pas un HeatingValve")]
+    [InlineData(HeatingActuator.ValveSetpoint, new string[0], new[] { "valve.inexistante" }, "n'existe pas")]
+    public async Task Les_listes_doivent_correspondre_a_l_actionneur(HeatingActuator actionneur, string[] relais, string[] vannes, string message)
+    {
+        var b = new Banc();
+
+        var ex = await Assert.ThrowsAsync<ThermostatValidationException>(() =>
+            b.Service.SaveAsync(Salon() with { Actuator = actionneur, SwitchEntityIds = relais, ValveEntityIds = vannes }));
 
         Assert.Contains(message, ex.Message);
         Assert.Empty(b.Magasin.Documents);
