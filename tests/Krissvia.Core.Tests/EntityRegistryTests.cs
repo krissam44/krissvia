@@ -33,6 +33,42 @@ public class EntityRegistryTests
     };
 
     [Fact]
+    public async Task Les_bornes_d_une_consigne_sont_gardees_et_une_entite_sans_bornes_ne_change_pas()
+    {
+        var registre = NouveauRegistre();
+        var vanne = new DeviceDescriptor
+        {
+            UniqueId = "0x02", Name = "Vanne salon",
+            Entities =
+            [
+                new EntityDescriptor
+                {
+                    UniqueId = "0x02:valve", Kind = EntityKind.HeatingValve, Min = 5, Max = 30, Step = 0.5,
+                    Commands = [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature],
+                },
+            ],
+        };
+        await registre.RegisterAsync(Plugin, [Prise(), vanne]);
+
+        var v = (await registre.FindByUniqueIdAsync(Plugin, "0x02:valve"))!;
+        Assert.Equal(new EntityLimits(5, 30, 0.5), EntityLimits.Of(v));
+        Assert.Null((await registre.FindByUniqueIdAsync(Plugin, "0x01:switch"))!.ExtraJson);
+        Assert.Equal(EntityLimits.None, EntityLimits.Of((await registre.FindByUniqueIdAsync(Plugin, "0x01:switch"))!));
+    }
+
+    [Theory]
+    [InlineData(20.3, 20.5)]
+    [InlineData(20.2, 20.0)]
+    [InlineData(4.0, 5.0)]
+    [InlineData(31.0, 30.0)]
+    [InlineData(22.0, 22.0)]
+    public void Une_valeur_est_ramenee_dans_les_bornes_et_alignee_sur_le_pas(double valeur, double attendue)
+    {
+        Assert.Equal(attendue, new EntityLimits(5, 30, 0.5).Align(valeur));
+        Assert.Equal(valeur, EntityLimits.None.Align(valeur));
+    }
+
+    [Fact]
     public async Task Une_entite_disparue_se_supprime_et_son_appareil_part_avec_la_derniere()
     {
         var registre = NouveauRegistre();

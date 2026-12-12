@@ -20,8 +20,8 @@ public enum ThermostatStatus
     UnknownSwitch,
 
     /// <summary>
-    /// Le thermostat pilote des vannes, que le moteur ne sait pas encore piloter (docs/CHAUFFAGE-EAU.md, PR 4) : il ne
-    /// commande rien et l'écran le dit. Faute de configuration au même titre qu'un radiateur inconnu.
+    /// Le thermostat pilote un actionneur que ce moteur ne sait pas piloter (une version plus récente l'a enregistré) :
+    /// il ne commande rien et l'écran le dit. Faute de configuration au même titre qu'un radiateur inconnu.
     /// </summary>
     UnsupportedActuator,
 
@@ -80,7 +80,7 @@ public sealed record ThermostatSnapshot(
 /// absence (mode d'absence, remontée avant le retour programmé). L'auto-TPI ne passe pas par ici : il propose des
 /// réglages (AutoTpiService), que le moteur applique comme tout réglage saisi.
 /// </remarks>
-public sealed class ThermostatEngine(
+public sealed partial class ThermostatEngine(
     IEntityStateReader states,
     IEntityRegistry registry,
     ICommandBus commands,
@@ -134,6 +134,9 @@ public sealed class ThermostatEngine(
         /// <summary>Préchauffage engagé : début (heure locale) du créneau qu'il prépare, et la consigne de ce créneau.</summary>
         public DateTime? PrechauffeJusqua;
         public double PrechauffeCible;
+
+        /// <summary>Têtes thermostatiques d'un thermostat à vannes : ce qui leur a été envoyé (ThermostatEngine.Vannes.cs).</summary>
+        public Dictionary<string, OrdresVanne> Vannes { get; } = new(StringComparer.Ordinal);
     }
 
     public IReadOnlyCollection<ThermostatSnapshot> Snapshots => _instantanes.Values.OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
@@ -226,12 +229,13 @@ public sealed class ThermostatEngine(
         double? prevue = t.ForecastAnticipation && t.ForecastEntityId is { } prevision
             ? OutdoorForecast.Anticipated(states.Get(prevision), maintenant)
             : null;
-        // Vannes : rien n'est encore piloté (PR 4). On montre la pièce, sans toucher à rien : ni ordre, ni inhibition.
-        // Un thermostat passé des relais aux vannes ne doit pas laisser ses anciens radiateurs coupés par sa fenêtre.
+        // Têtes thermostatiques : un chemin à part (ThermostatEngine.Vannes.cs). Celui des relais, ci-dessous, n'en
+        // dépend pas : un thermostat à relais suit exactement le même code qu'avant les vannes.
+        if (t.Actuator == HeatingActuator.ValveSetpoint)
+            return await TraiterVannesAsync(t, rt, mode, cible, sonde, interieur, exterieur, prevue, foyer, maintenant, heureLocale, ct);
         if (t.Actuator != HeatingActuator.Relay)
         {
-            inhibitor.Lift(t.Id, InhibitionReasons.FenetreOuverte);
-            inhibitor.Lift(t.Id, InhibitionReasons.SondePerdue);
+            LeverCoupures(t.Id);
             return new ThermostatSnapshot(t.Id, ThermostatStatus.UnsupportedActuator, mode, cible, interieur, exterieur,
                 0, false, 0, [], [], Away: absent);
         }
@@ -379,7 +383,7 @@ public sealed class ThermostatEngine(
         var chauffer = rt.SecondesMarche > 0 && ecoule < TimeSpan.FromSeconds(rt.SecondesMarche);
         await PiloterAsync(t, rt, chauffer, maintenant, ct);
 
-        Apprendre(t, rt, tint, exterieur ?? prevue, maintenant);
+        Apprendre(t, rt, rt.Puissance >= 0.9, tint, exterieur ?? prevue, maintenant);
 
         var regime = prechauffe is not null ? ThermostatStatus.Preheating
             : rt.RelaisConnu == true ? ThermostatStatus.Heating
@@ -429,13 +433,13 @@ public sealed class ThermostatEngine(
             : null;
 
     /// <summary>
-    /// Apprentissage de la pente (DomoMud) : pendant une chauffe à pleine puissance (90 % ou plus), dès que la pièce
-    /// a gagné 0,5 °C en 5 min au moins, la pente mesurée est fusionnée, puis enregistrée à la fin du tick. Deux
-    /// heures sans gagner 0,5 °C (porte ouverte, radiateur trop faible) : la fenêtre repart, rien n'est appris.
+    /// Apprentissage de la pente (DomoMud) : pendant une chauffe à pleine puissance (90 % ou plus pour un relais), dès
+    /// que la pièce a gagné 0,5 °C en 5 min au moins, la pente mesurée est fusionnée, puis enregistrée à la fin du tick.
+    /// Deux heures sans gagner 0,5 °C (porte ouverte, radiateur trop faible) : la fenêtre repart, rien n'est appris.
     /// </summary>
-    private void Apprendre(ThermostatSettings t, Runtime rt, double ambiante, double? exterieur, DateTimeOffset maintenant)
+    private void Apprendre(ThermostatSettings t, Runtime rt, bool pleinePuissance, double ambiante, double? exterieur, DateTimeOffset maintenant)
     {
-        if (rt.Puissance < 0.9)
+        if (!pleinePuissance)
         {
             rt.PenteDebut = null;
             return;

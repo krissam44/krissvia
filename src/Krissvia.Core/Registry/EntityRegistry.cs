@@ -147,7 +147,7 @@ public sealed class EntityRegistry(IEntityRepository repository, Krissvia.Core.E
                             Unit = d.Unit,
                             StateClass = d.StateClass,
                             Commands = d.Commands,
-                            ExtraJson = SerialiserExtra(d.Extra),
+                            ExtraJson = SerialiserExtra(d),
                             DisplayName = NomAffiche(appareil.DisplayName, d),
                             ProposedName = NomAffiche(appareil.DisplayName, d),
                         });
@@ -165,7 +165,7 @@ public sealed class EntityRegistry(IEntityRepository repository, Krissvia.Core.E
                             Unit = d.Unit,
                             StateClass = d.StateClass,
                             Commands = d.Commands,
-                            ExtraJson = SerialiserExtra(d.Extra),
+                            ExtraJson = SerialiserExtra(d),
                             Missing = false,
                         };
 
@@ -393,4 +393,19 @@ public sealed class EntityRegistry(IEntityRepository repository, Krissvia.Core.E
 
     private static string? SerialiserExtra(IReadOnlyDictionary<string, JsonElement>? extra) =>
         extra is null || extra.Count == 0 ? null : JsonSerializer.Serialize(extra);
+
+    /// <summary>
+    /// Les bornes d'une valeur réglable (contrat 0.4) rejoignent l'extra de l'entité, sans colonne de plus en base :
+    /// voir <see cref="EntityLimits"/>. Une entité sans bornes garde exactement l'extra d'avant.
+    /// </summary>
+    private static string? SerialiserExtra(EntityDescriptor d)
+    {
+        if (d.Min is null && d.Max is null && d.Step is null) return SerialiserExtra(d.Extra);
+
+        var extra = new Dictionary<string, JsonElement>(d.Extra ?? new Dictionary<string, JsonElement>(), StringComparer.Ordinal);
+        if (d.Min is { } min) extra.TryAdd(EntityLimits.MinKey, JsonSerializer.SerializeToElement(min));
+        if (d.Max is { } max) extra.TryAdd(EntityLimits.MaxKey, JsonSerializer.SerializeToElement(max));
+        if (d.Step is { } pas) extra.TryAdd(EntityLimits.StepKey, JsonSerializer.SerializeToElement(pas));
+        return SerialiserExtra(extra);
+    }
 }

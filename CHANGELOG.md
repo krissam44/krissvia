@@ -4,6 +4,26 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.13.0 — 12/12/2026
+
+**Thermostats**
+- Le mode **Consigne de vanne** fonctionne : le thermostat envoie à ses têtes thermostatiques le mode (marche, arrêt),
+  la consigne alignée sur le pas de la vanne et la température de la pièce, et la vanne régule. Troisième étape du
+  chauffage à eau (`docs/CHAUFFAGE-EAU.md`, PR 4), écrite sans vanne réelle.
+- Économie de piles : rien n'est réécrit tant que rien ne change ; la température de la pièce part au changement de
+  0,1 °C et toutes les 10 min. Une vanne réglée à la main, ou repassée sur son planning, est remise d'aplomb 3 min
+  après le dernier ordre ; un ordre refusé est renvoyé après 30 s.
+- Fenêtre ouverte « Couper » et mode Arrêt : la vanne passe à l'arrêt (elle garde son hors-gel). Sonde muette : pas
+  de coupure, la vanne régule sur sa propre sonde jusqu'au retour de celle de la pièce. Le délestage ne touche pas les
+  vannes.
+- Préchauffage : la consigne à venir part en avance, 2 °C au-dessus tant que la pièce en est loin. La pente s'apprend
+  quand une vanne chauffe avec une consigne nettement au-dessus de la pièce.
+- La chauffe et la puissance affichées viennent des vannes. L'Auto-TPI refuse de proposer un réglage pour un thermostat
+  à vannes.
+- Le registre garde les bornes et le pas déclarés par un plugin (contrat 0.4).
+- **Thermostats à relais inchangés** : leur chemin dans le moteur n'a pas bougé, et un test vérifie qu'un thermostat à
+  relais reçoit exactement les mêmes ordres, avec ou sans thermostat à vannes à côté.
+
 ## 1.12.0 — 12/12/2026
 
 **Thermostats**

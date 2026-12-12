@@ -28,7 +28,7 @@ public static class ThermostatLabels
     {
         ThermostatStatus.SensorLost => "Sonde perdue",
         ThermostatStatus.UnknownSwitch => "Radiateur inconnu",
-        ThermostatStatus.UnsupportedActuator => "Vannes pas encore pilotées",
+        ThermostatStatus.UnsupportedActuator => "Actionneur non pris en charge",
         ThermostatStatus.Inhibited => "Délesté",
         ThermostatStatus.WindowOpen => "Fenêtre ouverte",
         ThermostatStatus.Coasting => "Inertie",

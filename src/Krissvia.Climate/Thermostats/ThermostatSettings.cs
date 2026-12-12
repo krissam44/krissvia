@@ -70,8 +70,8 @@ public enum HeatingActuator
     Relay = 0,
 
     /// <summary>
-    /// Des têtes thermostatiques (<see cref="ThermostatSettings.ValveEntityIds"/>) : Krissvia décide de la consigne, la
-    /// vanne régule. Pas encore piloté par le moteur (PR 4) : statut « Actionneur non pris en charge ».
+    /// Des têtes thermostatiques (<see cref="ThermostatSettings.ValveEntityIds"/>) : Krissvia décide de la consigne et
+    /// envoie la température de la pièce, la vanne régule (ThermostatEngine.Vannes.cs).
     /// </summary>
     ValveSetpoint = 1,
 }

@@ -53,8 +53,9 @@ vanne = `heating_valve`, ouverture = `binary_sensor`) : un thermostat qui vise u
 
 `actuator` dit ce que pilote le thermostat : `relay` (par défaut, et pour tout thermostat enregistré avant ce champ)
 avec `switch_entity_ids`, ou `valve_setpoint` avec `valve_entity_ids` (têtes thermostatiques, `docs/CHAUFFAGE-EAU.md`).
-L'autre liste doit être vide. Le moteur ne pilote pas encore les vannes : un tel thermostat ne commande rien et son
-`status` vaut `unsupported_actuator`.
+L'autre liste doit être vide. Avec des vannes, le moteur leur envoie la consigne et la température de la pièce ; dans
+l'état, `power` est la part de chauffe publiée par les vannes sur l'heure, `heating` vrai dès qu'une vanne chauffe.
+`unsupported_actuator` reste réservé à un actionneur que la version en place ne connaît pas.
 
 Planning : `"schedule_active": true` et
 

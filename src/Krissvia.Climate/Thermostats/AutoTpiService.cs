@@ -77,7 +77,9 @@ public sealed class AutoTpiService(
         var depuis = maintenant - Fenetre;
 
         ThermalIdentification modele;
-        if (await registry.FindByUniqueIdAsync(CoreIntegrations.Thermostats, t.Id, ct) is not { } entite)
+        if (t.Actuator != HeatingActuator.Relay)
+            modele = Refus("des vannes régulent ce thermostat : il n'y a pas de réglage TPI à proposer");
+        else if (await registry.FindByUniqueIdAsync(CoreIntegrations.Thermostats, t.Id, ct) is not { } entite)
             modele = Refus("le thermostat n'est pas encore publié en entité : attendre le prochain passage du moteur");
         else if (t.OutdoorTemperatureEntityId is null)
             modele = Refus("pas de sonde extérieure : sans elle, les déperditions ne se mesurent pas (onglet Général)");
