@@ -35,6 +35,8 @@ internal static class ExposeMapper
         ["voltage"] = new(DeviceClasses.Voltage, Units.Volt),
         ["current"] = new(DeviceClasses.Current, Units.Ampere),
         ["battery"] = new(DeviceClasses.Battery, Units.Percent),
+        // Tête thermostatique SONOFF TRV-ZBT : part de chauffe sur la dernière heure (contrat 0.4).
+        ["heat_percentage_hour"] = new(DeviceClasses.HeatingDuty, Units.Percent),
     };
 
     /// <summary>Unités Zigbee2MQTT → unité du contrat et facteur. Les piles Aqara annoncent leur tension en mV.</summary>
@@ -58,6 +60,8 @@ internal static class ExposeMapper
         ["tamper"] = (DeviceClasses.Tamper, false),
         ["vibration"] = (DeviceClasses.Vibration, false),
         ["battery_low"] = (DeviceClasses.Battery, false),
+        // Fenêtre DÉDUITE par une tête thermostatique (chute de température), pas un contact : classe à part (contrat 0.4).
+        ["open_window_detected"] = (DeviceClasses.WindowDetected, false),
     };
 
     /// <summary>Null pour le coordinateur, un appareil désactivé, ou un appareil sans rien d'utile.</summary>
@@ -86,8 +90,10 @@ internal static class ExposeMapper
                     Ajouter(Volet(appareil, expose));
                     break;
                 case "climate":
-                    // Pas d'entité climat pour l'instant (la régulation est au cœur) : seule la sonde est utile.
+                    // La régulation est au cœur : pas d'entité climat. La sonde de la tête reste une mesure (même
+                    // identifiant qu'avant), et la tête devient une vanne pilotée par consigne si elle en a les moyens.
                     foreach (var f in expose.Features.Where(f => f.Property == "local_temperature")) Ajouter(Generique(appareil, f));
+                    Ajouter(Vanne(appareil, expose));
                     break;
                 default:
                     Ajouter(Generique(appareil, expose));
@@ -167,6 +173,36 @@ internal static class ExposeMapper
 
         var point = x.Endpoint ?? etat?.Endpoint;
         return new VoletBinding(Id(appareil, point is null ? "cover" : $"cover_{point}"), point, etat?.Property, position?.Property);
+    }
+
+    /// <summary>
+    /// Tête thermostatique pilotée par consigne (contrat 0.4), si l'exposé <c>climate</c> a une consigne
+    /// <c>occupied_heating_setpoint</c> modifiable et un <c>system_mode</c> qui connaît « heat » et « off » : sans
+    /// arrêt possible, l'inhibiteur du cœur ne pourrait pas la couper. La température externe et le choix de sonde
+    /// (SONOFF TRV-ZBT) sont des exposés de premier niveau, hors de <c>climate</c>.
+    /// </summary>
+    private static EntityBinding? Vanne(Z2mDevice appareil, Z2mExpose climat)
+    {
+        var consigne = climat.Features.FirstOrDefault(f => f.Property == "occupied_heating_setpoint" && f.Modifiable);
+        var mode = climat.Features.FirstOrDefault(f => f.Property == "system_mode" && f.Modifiable);
+        if (consigne?.Property is null || mode?.Property is null ||
+            !mode.Values.Contains(VanneBinding.ModeHeat) || !mode.Values.Contains(VanneBinding.ModeOff))
+            return null;
+
+        var chauffe = climat.Features.FirstOrDefault(f => f.Property == "running_state")?.Property;
+        var temperature = climat.Features.FirstOrDefault(f => f.Property == "local_temperature")?.Property;
+
+        // Température externe : il faut à la fois la valeur à écrire et le choix de sonde qui la fait prendre en compte.
+        var externe = appareil.Exposes.FirstOrDefault(x => x.Property == "external_temperature_input" && x.Type == "numeric" && x.Modifiable);
+        var sonde = appareil.Exposes.FirstOrDefault(x => x.Property == "temperature_sensor_select" && x.Type == "enum" && x.Modifiable &&
+                                                         x.Values.Contains(VanneBinding.SondeLocale) && x.Values.Contains(VanneBinding.SondeExterne));
+
+        return new VanneBinding(Id(appareil, "valve"), null,
+            new VanneBinding.Consigne(consigne.Property, consigne.ValueMin, consigne.ValueMax, consigne.ValueStep),
+            mode.Property, chauffe, temperature,
+            externe is { Property: { } pe } && sonde is { Property: { } ps }
+                ? new VanneBinding.Externe(pe, externe.ValueMin, externe.ValueMax, ps)
+                : null);
     }
 
     /// <summary>Adresse IEEE + propriété : stable quand on renomme l'appareil dans Zigbee2MQTT.</summary>

@@ -40,6 +40,12 @@ internal sealed record Z2mExpose
     public JsonElement? ValueOff { get; init; }
     public JsonElement? ValueToggle { get; init; }
     public double? ValueMax { get; init; }
+    public double? ValueMin { get; init; }
+    public double? ValueStep { get; init; }
+
+    /// <summary>Valeurs possibles d'un <c>enum</c> (modes d'un thermostat, choix de sonde…).</summary>
+    public IReadOnlyList<string> Values { get; init; } = [];
+
     public IReadOnlyList<Z2mExpose> Features { get; init; } = [];
 
     public bool Publiee => (Access & 1) != 0;
@@ -98,13 +104,21 @@ internal static class Z2mParser
                 ValueOn = Valeur(x, "value_on"),
                 ValueOff = Valeur(x, "value_off"),
                 ValueToggle = Valeur(x, "value_toggle"),
-                ValueMax = x.TryGetProperty("value_max", out var max) && max.TryGetDouble(out var vmax) ? vmax : null,
+                ValueMax = Nombre(x, "value_max"),
+                ValueMin = Nombre(x, "value_min"),
+                ValueStep = Nombre(x, "value_step"),
+                Values = x.TryGetProperty("values", out var valeurs) && valeurs.ValueKind == JsonValueKind.Array
+                    ? [.. valeurs.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!)]
+                    : [],
                 Features = Liste(x, "features"),
             });
         }
 
         return liste;
     }
+
+    private static double? Nombre(JsonElement e, string nom) =>
+        e.TryGetProperty(nom, out var v) && v.TryGetDouble(out var d) ? d : null;
 
     private static string? Chaine(JsonElement e, string nom) =>
         e.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
