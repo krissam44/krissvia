@@ -1,0 +1,11 @@
+{
+  "contract": 2,
+  "id": "chaudiere",
+  "name": "Chaudière",
+  "description": "Demande de chauffe de la chaudière : en demande ou au repos, poids des pièces face au seuil, raison, et ce que demande chaque pièce.",
+  "version": "1.0.0",
+  "element": "kv-chaudiere",
+  "script": "chaudiere.js",
+  "slots": [ { "name": "chaudiere", "kinds": ["sensor"], "device_classes": ["boiler_demand"], "required": true } ],
+  "size": { "cols": 4, "rows": 3 }
+}

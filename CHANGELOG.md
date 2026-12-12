@@ -4,6 +4,16 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.15.0 — 12/12/2026
+
+**Tableau de bord**
+- Nouvelle carte **Chaudière** (widget `chaudiere`) pour la demande de chauffe : DEMANDE ou REPOS, la raison et depuis
+  quand, un changement en cours de confirmation, le poids des pièces qui demandent face au seuil, et chaque pièce avec
+  sa raison (celles qui demandent en tête). Elle rappelle que la demande ne commande encore rien.
+- Un clic sur la carte ouvre son historique : la part du temps où la chaudière était en demande.
+- « Proposer » ajoute une section Chaudière, juste après les thermostats, dès que la demande de chauffe existe. Tant
+  qu'elle n'est pas activée, il n'y a ni entité ni carte : rien ne change sur le Pi.
+
 ## 1.14.0 — 12/12/2026
 
 **Chauffage à eau**

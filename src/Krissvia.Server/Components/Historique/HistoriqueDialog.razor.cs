@@ -78,6 +78,11 @@ public partial class HistoriqueDialog
             else
                 await MesureAsync(id, Entite.Unit, maintenant);
         }
+        else if (Entite.DeviceClass == DeviceClasses.BoilerDemand)
+        {
+            // La demande de chauffe n'enregistre que son champ « demand », vrai ou faux : la part du temps en demande.
+            await ToutOuRienAsync(series[0], maintenant);
+        }
         else
         {
             // Un objet qui n'enregistre qu'un champ (la puissance d'un délesteur, en VA).
@@ -162,13 +167,14 @@ public partial class HistoriqueDialog
             return;
         }
 
-        var etat = Entite.Kind == EntityKind.BinarySensor ? Entite.DeviceClass switch
-        {
-            DeviceClasses.Opening => "ouvert",
-            DeviceClasses.Occupancy => "en détection",
-            DeviceClasses.Problem => "en problème",
-            _ => "actif",
-        } : "allumé";
+        var etat = Entite.DeviceClass == DeviceClasses.BoilerDemand ? "en demande"
+            : Entite.Kind == EntityKind.BinarySensor ? Entite.DeviceClass switch
+            {
+                DeviceClasses.Opening => "ouvert",
+                DeviceClasses.Occupancy => "en détection",
+                DeviceClasses.Problem => "en problème",
+                _ => "actif",
+            } : "allumé";
         _unite = "%";
         _yMin = 0;
         _yMax = 100;

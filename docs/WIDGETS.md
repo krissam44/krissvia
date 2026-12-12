@@ -163,6 +163,7 @@ Familles (`kinds`) : `sensor`, `binary_sensor`, `switch`, `light`, `cover`, `eve
 |---|---|---|
 | `weather` | conditions et prévision d'un lieu | Météo |
 | `load_shedding` | état du délesteur | le cœur (`sensor.maison_delesteur`) |
+| `boiler_demand` | demande de chauffe de la chaudière (`CHAUFFAGE-EAU.md` § 4.4) | le cœur (`sensor.chaudiere_demande_de_chauffe`) |
 | `home_presence` | présence du foyer | le cœur (`sensor.maison_presence`) |
 | `alarm` | état de l'alarme ; commandes `arm` / `disarm` avec code | le cœur (`sensor.maison_alarme`) |
 | `system_health` | santé d'une machine | Raspberry |
@@ -319,7 +320,9 @@ laisse rien ; replier une section hors édition s'enregistre aussitôt.
   le widget `thermostat` restant celui par défaut),
   `consommation` (09/12/2026 : histogramme d'un index d'énergie — onglets Année / Mois / Jour, ‹ › pour changer de
   période, Coût (€) / Consommation (kWh), total de la période ; non automatique, à choisir sur la carte), `linky` (puissance apparente et part de l'abonnement, HP/HC, courant, tension, index), `energie` (tuiles d'un compteur :
-  puissance, tension, courant, index), `delesteur` (entité `load_shedding` publiée par le cœur) et `alarme` (entité `alarm` :
+  puissance, tension, courant, index), `delesteur` (entité `load_shedding` publiée par le cœur), `chaudiere` (12/12/2026 : entité `boiler_demand` —
+  DEMANDE ou REPOS, raison et depuis quand, confirmation en cours, poids des pièces face au seuil, chaque pièce avec sa
+  raison ; un clic ouvre la part du temps en demande ; section « Chaudière » de « Proposer ») et `alarme` (entité `alarm` :
   état, décomptes, clavier qui arme et désarme avec un code, `ALARME.md` §6). À score égal, le widget
   dont le slot principal accepte le moins de classes l'emporte (Linky devant Puissance), après la règle « installé exprès ».
 - Widgets locaux : dossier `widgets` à côté de la base (ou `Widgets:Directory`), publié sous `/widgets/local`.
