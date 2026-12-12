@@ -171,8 +171,10 @@ public sealed partial class ThermostatEngine
         var puissance = parts.Count > 0 ? Math.Clamp(parts.Average() / 100, 0, 1)
             : lues.Count > 0 ? (double)lues.Count(l => l.Chauffe) / lues.Count : 0;
 
-        // Pente : une vanne qui chauffe, consigne envoyée nettement au-dessus de la pièce (vanne grande ouverte).
-        if (!arret && piece is { } amb) Apprendre(t, rt, chauffe && envoyee >= amb + 1, amb, exterieur ?? prevue, maintenant);
+        // Pente : une vanne qui chauffe, consigne envoyée nettement au-dessus de la pièce (vanne grande ouverte), et une
+        // chaudière en demande si Krissvia la commande : vanne ouverte sur de l'eau froide, la pièce ne monte pas à son rythme.
+        var eauChaude = HotWater?.IsHeatingWater ?? true;
+        if (!arret && piece is { } amb) Apprendre(t, rt, chauffe && envoyee >= amb + 1 && eauChaude, amb, exterieur ?? prevue, maintenant);
         else rt.PenteDebut = null;
 
         var statut = sondePerdue ? ThermostatStatus.SensorLost

@@ -516,4 +516,24 @@ public class BoilerDemandTests
         Assert.False(ordre.GetProperty("relay_on").GetBoolean());
         Assert.True(ordre.GetProperty("accepted").GetBoolean());
     }
+
+    [Fact]
+    public async Task La_chaudiere_dit_si_elle_chauffe_l_eau_seulement_quand_elle_commande_un_relais()
+    {
+        var b = new Banc();
+        var (_, _, relais) = await b.InstallerAsync(ThermostatMode.Comfort, 18);
+        IHotWaterSource source = b.Service;
+
+        await b.Service.SaveAsync(Reglages with { ConfirmationSeconds = 0 });
+        await b.PasserAsync();
+        Assert.True(b.Service.State.Demand);
+        Assert.Null(source.IsHeatingWater);   // mesure seule : la chaudière suit sa propre régulation
+
+        await b.Service.SaveAsync(Relais(relais));
+        await b.PasserAsync(TimeSpan.FromSeconds(10));
+        Assert.True(source.IsHeatingWater);
+
+        await b.Service.SaveAsync(Relais(relais) with { Enabled = false });
+        Assert.Null(source.IsHeatingWater);   // désactivée : plus rien de commandé
+    }
 }

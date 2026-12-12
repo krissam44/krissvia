@@ -37,6 +37,7 @@ internal sealed partial class ThermostatLoop(
         await thermostats.LoadAsync(cancellationToken);
         foreach (var erreur in thermostats.LoadErrors) ConfigurationIllisible(logger, erreur);
         await demande.LoadAsync(cancellationToken);
+        engine.HotWater = demande;   // l'apprentissage de la pente des vannes attend une chaudière en demande
         if (demande.LoadError is { } erreurDemande) ConfigurationIllisible(logger, $"demande de chauffe : {erreurDemande}");
         Demarrage(logger, thermostats.List().Count);
         thermostats.Changed += Reveiller;
