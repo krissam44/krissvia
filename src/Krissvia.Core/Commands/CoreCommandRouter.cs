@@ -21,6 +21,9 @@ public static class CoreIntegrations
 
     public const string Thermostats = Prefix + "thermostats";
 
+    /// <summary>La demande de chauffe (docs/CHAUFFAGE-EAU.md § 4).</summary>
+    public const string Boiler = Prefix + "chaudiere";
+
     public const string LoadShedding = Prefix + "delestage";
 
     public const string Presence = Prefix + "presence";

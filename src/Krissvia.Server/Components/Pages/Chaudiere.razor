@@ -1,0 +1,111 @@
+@page "/chaudiere"
+@implements IDisposable
+
+<PageTitle>Chaudière · Krissvia</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Chaudière</MudText>
+
+@if (Service.LoadError is { } erreurChargement)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">Les réglages enregistrés n'ont pas pu être lus au démarrage : @erreurChargement</MudAlert>
+}
+
+@* ── État en direct ─────────────────────────────────────────────────────── *@
+<MudPaper Elevation="1" Class="pa-4 mb-4 rounded-lg">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+        <MudText Typo="Typo.h6">Demande de chauffe</MudText>
+        @if (Service.LastTickAt is null)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Default">@(Service.Settings.Enabled ? "En attente" : "Désactivée")</MudChip>
+        }
+        else
+        {
+            <MudChip T="string" Size="Size.Small" Color="@(_etat.Demand ? Color.Error : Color.Default)">@(_etat.Demand ? "Demande" : "Pas de demande")</MudChip>
+        }
+    </MudStack>
+
+    @if (Service.LastTickAt is null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+            La demande de chauffe additionne les pièces qui ont besoin d'eau chaude. Elle ne commande encore rien : elle montre
+            quand la chaudière pourrait s'arrêter. Activez-la ci-dessous, avec les thermostats des radiateurs à eau.
+        </MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mt-2">
+            @Majuscule(BoilerDemand.Label(_etat.Reason))@(_etat.ChangedAt is { } depuis ? $", {(_etat.Demand ? "en demande" : "sans demande")} depuis {Heure(depuis)}" : "")@(_etat.PendingSince is { } attente ? $" (attente depuis {Heure(attente)})" : "").
+        </MudText>
+        <MudSimpleTable Dense="true" Elevation="0" Class="mt-3">
+            <thead><tr><th>Pièce</th><th>Poids</th><th>Demande</th><th>Pourquoi</th></tr></thead>
+            <tbody>
+                @foreach (var p in _pieces)
+                {
+                    <tr>
+                        <td>@p.Name</td>
+                        <td>@Nombre(p.Weight)</td>
+                        <td>
+                            <MudIcon Icon="@(p.Demanding ? Icons.Material.Filled.LocalFireDepartment : Icons.Material.Outlined.Circle)"
+                                     Color="@(p.Demanding ? Color.Error : Color.Default)" Size="Size.Small" />
+                        </td>
+                        <td>@BoilerDemand.Label(p.Reason)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Poids des pièces qui demandent : @Nombre(_pieces.Where(p => p.Demanding).Sum(p => p.Weight)), seuil @Nombre(Service.Settings.Threshold).
+            Sortie : aucune pour l'instant, la chaudière n'est pas commandée.
+        </MudText>
+    }
+</MudPaper>
+
+@* ── Réglages ───────────────────────────────────────────────────────────── *@
+<MudPaper Elevation="1" Class="pa-4 mb-4 rounded-lg">
+    <MudText Typo="Typo.h6" Class="mb-2">Réglages</MudText>
+
+    @if (_erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_erreur</MudAlert>
+    }
+
+    <MudSwitch T="bool" @bind-Value="_m.Actif" Color="Color.Primary" Label="Calculer la demande de chauffe" />
+
+    <MudSelect Dense="true" T="string" @bind-SelectedValues="_m.Thermostats" MultiSelection="true" Label="Pièces sur la chaudière"
+               Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3"
+               HelperText="Les thermostats des radiateurs à eau ; ceux qui pilotent des vannes viennent en tête"
+               MultiSelectionTextFunc="@(v => string.Join(", ", v.Select(NomThermostat)))">
+        @foreach (var t in _thermostats)
+        {
+            <MudSelectItem Value="t.Id">@NomThermostat(t.Id)</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (_m.Thermostats.Count > 0)
+    {
+        <MudGrid Class="mt-1">
+            @foreach (var id in _m.Thermostats)
+            {
+                <MudItem xs="6" sm="4" md="3">
+                    <MudNumericField T="double" Value="@_m.Poids(id)" ValueChanged="@(v => _m.PoidsParPiece[id] = v)"
+                                     Label="@($"Poids · {NomThermostat(id)}")" Min="0.1" Max="10" Step="0.5"
+                                     Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </MudItem>
+            }
+        </MudGrid>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">1 par défaut. 0,5 : une salle de bain qui ne relance pas la chaudière à elle seule.</MudText>
+    }
+
+    <MudGrid Class="mt-2">
+        <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.Seuil" Label="Seuil" Min="0.1" Step="0.5" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Somme des poids qui déclenche : 1 = une pièce" /></MudItem>
+        <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.Confirmation" Label="Confirmation (s)" Min="0" Step="30" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Durée de la demande avant d'allumer : 120 par défaut" /></MudItem>
+        <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.HorsGel" Label="Hors-gel (°C)" Min="0" Max="15" Step="0.5" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Une pièce plus froide demande toujours" /></MudItem>
+        <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.MarcheMin" Label="Marche minimale (min)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="10 par défaut" /></MudItem>
+        <MudItem xs="6" sm="4"><MudNumericField @bind-Value="_m.ArretMin" Label="Arrêt minimal (min)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="10 par défaut ; le hors-gel passe outre" /></MudItem>
+    </MudGrid>
+
+    <MudStack Row="true" Class="mt-4" Spacing="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="Recharger">Annuler</MudButton>
+    </MudStack>
+</MudPaper>

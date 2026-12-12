@@ -116,6 +116,8 @@ internal static class Categories
                 Nombre(v, "power", " VA"),
                 v.TryGetProperty("shedding", out var d) && d.ValueKind == JsonValueKind.True ? "délestage en cours" : null,
             }.Where(x => x is not null));
+        if (e.DeviceClass == DeviceClasses.BoilerDemand && v.ValueKind == JsonValueKind.Object)
+            return string.Join(" · ", new[] { Vrai(v, "demand") ? "demande" : "pas de demande", Texte(v, "reason_label") }.Where(x => x is not null));
         if (e.DeviceClass == DeviceClasses.Weather && v.ValueKind == JsonValueKind.Object)
             return string.Join(" · ", new[] { Nombre(v, "temperature", " °C"), Texte(v, "condition") }.Where(x => x is not null));
         if (e.Kind == EntityKind.Climate && v.ValueKind == JsonValueKind.Object)
