@@ -4,6 +4,13 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.16.1 — 12/12/2026
+
+**Chauffage à eau**
+- Quand Krissvia commande la chaudière par son relais, une pièce à vannes n'apprend sa vitesse de chauffe que
+  chaudière en demande : une vanne ouverte sur de l'eau froide ne fausse plus la pente du préchauffage. Sans relais,
+  rien ne change, et les thermostats électriques ne sont pas concernés.
+
 ## 1.16.0 — 12/12/2026
 
 **Chauffage à eau**

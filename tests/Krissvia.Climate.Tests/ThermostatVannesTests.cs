@@ -532,6 +532,32 @@ public class ThermostatVannesTests
         Assert.NotNull(s.Slope);
     }
 
+    private sealed class Chaudiere : IHotWaterSource
+    {
+        public bool? IsHeatingWater { get; set; }
+    }
+
+    [Fact]
+    public async Task Chaudiere_commandee_et_arretee_la_pente_ne_s_apprend_pas()
+    {
+        var b = new Banc();
+        var chaudiere = new Chaudiere { IsHeatingWater = false };
+        b.Moteur.HotWater = chaudiere;
+        b.Mesurer(17);
+        await b.DemarrerAsync(b.Salon());
+        b.Publier(b.Vanne, new { target = 20.0, mode = "heat", heating = true, temperature = 19.0, sensor = "remote" });
+
+        await b.AvancerAsync(TimeSpan.FromMinutes(10), piece: 17);
+        var s = await b.AvancerAsync(TimeSpan.FromMinutes(10), piece: 17.6);
+        Assert.Null(s.Slope);   // la vanne s'ouvrait sur de l'eau froide : cette montée ne dit rien de la pièce
+
+        // Chaudière en demande, puis non commandée (null) : la pente s'apprend comme avant.
+        chaudiere.IsHeatingWater = true;
+        await b.AvancerAsync(TimeSpan.FromMinutes(10), piece: 17.6);
+        s = await b.AvancerAsync(TimeSpan.FromMinutes(10), piece: 18.2);
+        Assert.NotNull(s.Slope);
+    }
+
     // ── Les relais ne changent pas ───────────────────────────────────────────
 
     [Fact]

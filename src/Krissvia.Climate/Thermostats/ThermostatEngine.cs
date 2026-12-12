@@ -91,6 +91,12 @@ public sealed partial class ThermostatEngine(
 {
     private readonly IHeatingSlopeStore _magasinPentes = slopes ?? new MemoryHeatingSlopeStore();
 
+    /// <summary>
+    /// La chaudière des vannes, quand Krissvia la commande ; branchée au démarrage par la boucle (la demande de chauffe
+    /// lit le moteur : elle ne peut pas lui être donnée à la construction). Sans elle, rien ne change.
+    /// </summary>
+    public IHotWaterSource? HotWater { get; set; }
+
     /// <summary>Pentes apprises, par thermostat ; chargées à la première configuration.</summary>
     private readonly Dictionary<string, HeatingSlope> _pentes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HeatingSlope> _pentesAEnregistrer = new(StringComparer.Ordinal);

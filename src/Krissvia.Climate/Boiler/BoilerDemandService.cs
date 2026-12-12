@@ -23,7 +23,7 @@ public sealed class BoilerDemandService(
     IEntityRegistry registry,
     IEntityStateReader states,
     ICommandBus commands,
-    TimeProvider clock)
+    TimeProvider clock) : IHotWaterSource
 {
     public const string Collection = "chaudiere";
     public const string DocumentId = "config";
@@ -69,6 +69,20 @@ public sealed class BoilerDemandService(
     public BoilerOrder? LastOrder
     {
         get { lock (_verrou) return _dernierOrdre; }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// La demande décidée au dernier passage, celle que reçoit le relais. Null sans relais, ou tant que rien n'est
+    /// calculé : la chaudière suit alors sa propre régulation, et l'apprentissage ne l'attend pas.
+    /// </remarks>
+    public bool? IsHeatingWater
+    {
+        get
+        {
+            if (_reglages.DrivenRelay is null) return null;
+            lock (_verrou) return _dernierPassage is null ? null : _etat.Demand;
+        }
     }
 
     /// <summary>Raison pour laquelle les réglages enregistrés n'ont pas pu être lus au démarrage.</summary>
