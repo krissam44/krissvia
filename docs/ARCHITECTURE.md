@@ -189,6 +189,8 @@ horloge simulée. Les deux sirènes (intérieure, extérieure) suivent le même 
 - **Contrat 0.3 : `CONTRACT-V0.3.md`** (22/10/2026) — un plugin suit et commande les entités choisies dans ses
   réglages (`format: "entity"`), ordres par le bus de commandes signés `plugin:{id}` ; base des platines openHASP et du
   digicode de l'alarme.
+- **Contrat 0.4 : `CONTRACT-V0.4.md`** (12/12/2026) — tête thermostatique pilotée par consigne (`heating_valve`) et
+  valeur réglable (`number`), bornes `min` / `max` / `step` ; base du chauffage à eau (`CHAUFFAGE-EAU.md`).
 - **Plugin Proxmox** (22/10/2026, `plugins/Krissvia.Plugin.Proxmox`, C#) — machines virtuelles et conteneurs : état,
   ressources, démarrer / arrêter / redémarrer, arrêt inattendu en classe `problem` (alerte par la supervision),
   relance automatique avec le garde-fou de DomoMud ; carte « Machine virtuelle » livrée par le plugin.

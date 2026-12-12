@@ -100,11 +100,12 @@ surveillé : le comportement est celui d'avant.
 Limite connue : un processus que le plugin lancerait lui-même entre son démarrage et son entrée dans le job
 échapperait au job ; aucun plugin ne lance de processus.
 
-## 6. Contrat 0.3
+## 6. Contrat 0.4
 
-Depuis le 22/10/2026 le cœur parle le contrat **0.3** et accepte encore les plugins **0.2** : la 0.3 n'a fait
-qu'ajouter des messages (suivre et commander d'autres entités, `CONTRACT-V0.3.md`). Le `welcome` renvoie la version
-du plugin. Les deux SDK parlent 0.3.
+Depuis le 12/12/2026 le cœur parle le contrat **0.4** et accepte encore les plugins **0.3** et **0.2**. La 0.3 n'a
+fait qu'ajouter des messages (suivre et commander d'autres entités, `CONTRACT-V0.3.md`), la 0.4 des types d'entité et
+des commandes (tête thermostatique, valeur réglable, `CONTRACT-V0.4.md`). Le `welcome` renvoie la version du plugin.
+Le SDK C# parle 0.4, le SDK Python 0.3.
 
 ## 7. Ce qui reste ouvert
 

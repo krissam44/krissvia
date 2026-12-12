@@ -18,6 +18,7 @@ public sealed class CommandBusTests : IAsyncDisposable
     private const string Radiateur = "switch.radiateur_salon";
     private const string Lampe = "light.lampe_salon";
     private const string Sonde = "sensor.sonde_salon_temperature";
+    private const string Vanne = "valve.vanne_salon";
 
     private readonly FakeTimeProvider _horloge = new(new DateTimeOffset(2026, 10, 15, 8, 0, 0, TimeSpan.Zero));
     private readonly EventBus _evenements = new();
@@ -49,6 +50,18 @@ public sealed class CommandBusTests : IAsyncDisposable
             {
                 UniqueId = "son", Name = "Sonde salon",
                 Entities = [new EntityDescriptor { UniqueId = "son:t", Kind = EntityKind.Sensor, DeviceClass = DeviceClasses.Temperature }],
+            },
+            new DeviceDescriptor
+            {
+                UniqueId = "van", Name = "Vanne salon",
+                Entities =
+                [
+                    new EntityDescriptor
+                    {
+                        UniqueId = "van:valve", Kind = EntityKind.HeatingValve, Min = 5, Max = 30, Step = 0.5,
+                        Commands = [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature, StandardCommands.SetExternalTemperature],
+                    },
+                ],
             },
         ]).GetAwaiter().GetResult();
     }
@@ -218,6 +231,67 @@ public sealed class CommandBusTests : IAsyncDisposable
         _transport.Reponse = _ => new { on = false, brightness = 40 };
 
         Assert.True((await _bus.SendVerifiedAsync(Ordre(Lampe, StandardCommands.TurnOff))).Confirmed);
+    }
+
+    // ── Tête thermostatique (contrat 0.4) ───────────────────────────────────
+
+    private static EntityCommand OrdreVanne(string commande, object? args = null) =>
+        new(Vanne, commande) { Args = args is null ? null : JsonSerializer.SerializeToElement(args), Origin = "test" };
+
+    private static object EtatVanne(string mode, double consigne) =>
+        new { target = consigne, mode, heating = false, temperature = 19.0, sensor = "remote" };
+
+    [Fact]
+    public async Task Une_vanne_arretee_se_confirme_par_son_mode_off()
+    {
+        _transport.Reponse = _ => EtatVanne(HeatingValveFields.ModeOff, 19.5);
+
+        Assert.True((await _bus.SendVerifiedAsync(OrdreVanne(StandardCommands.TurnOff))).Confirmed);
+    }
+
+    [Fact]
+    public async Task Une_vanne_restee_en_chauffe_ne_confirme_pas_l_arret()
+    {
+        _transport.Reponse = _ => EtatVanne(HeatingValveFields.ModeHeat, 19.5);
+
+        var resultat = await AvancerJusquAAsync(_bus.SendVerifiedAsync(OrdreVanne(StandardCommands.TurnOff)));
+
+        Assert.Equal(CommandVerification.NotConfirmed, resultat.Verification);
+    }
+
+    [Fact]
+    public async Task Une_vanne_remise_en_marche_se_confirme_par_son_mode_heat()
+    {
+        _transport.Reponse = _ => EtatVanne(HeatingValveFields.ModeHeat, 19.5);
+
+        Assert.True((await _bus.SendVerifiedAsync(OrdreVanne(StandardCommands.TurnOn))).Confirmed);
+    }
+
+    [Fact]
+    public async Task Une_consigne_se_confirme_par_la_consigne_publiee()
+    {
+        _transport.Reponse = _ => EtatVanne(HeatingValveFields.ModeHeat, 20.5);
+
+        Assert.True((await _bus.SendVerifiedAsync(OrdreVanne(StandardCommands.SetTemperature, new { temperature = 20.5 }))).Confirmed);
+    }
+
+    [Fact]
+    public async Task Une_autre_consigne_publiee_ne_confirme_rien()
+    {
+        _transport.Reponse = _ => EtatVanne(HeatingValveFields.ModeHeat, 19.5);
+
+        var resultat = await AvancerJusquAAsync(
+            _bus.SendVerifiedAsync(OrdreVanne(StandardCommands.SetTemperature, new { temperature = 20.5 })));
+
+        Assert.Equal(CommandVerification.NotConfirmed, resultat.Verification);
+    }
+
+    [Fact]
+    public async Task La_temperature_externe_n_a_pas_d_etat_attendu()
+    {
+        var resultat = await _bus.SendVerifiedAsync(OrdreVanne(StandardCommands.SetExternalTemperature, new { temperature = 21.3 }));
+
+        Assert.Equal((CommandOutcome.Accepted, CommandVerification.NotApplicable), (resultat.Outcome, resultat.Verification));
     }
 
     [Fact]

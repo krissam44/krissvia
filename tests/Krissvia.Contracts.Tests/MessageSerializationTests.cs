@@ -146,6 +146,41 @@ public class MessageSerializationTests
     }
 
     [Fact]
+    public void Une_vanne_et_une_valeur_reglable_s_ecrivent_avec_leurs_bornes()
+    {
+        var vanne = new EntityDescriptor
+        {
+            UniqueId = "0x5c0272fffe000001:valve",
+            Kind = EntityKind.HeatingValve,
+            Min = 5,
+            Max = 30,
+            Step = 0.5,
+            Commands = [StandardCommands.TurnOn, StandardCommands.TurnOff, StandardCommands.SetTemperature, StandardCommands.SetExternalTemperature],
+        };
+        var ouverture = new EntityDescriptor
+        {
+            UniqueId = "0x5c0272fffe000001:heating_valve_position",
+            Kind = EntityKind.Number,
+            DeviceClass = DeviceClasses.ValvePosition,
+            Unit = Units.Percent,
+            Min = 0,
+            Max = 100,
+            Commands = [StandardCommands.SetValue],
+        };
+
+        var jsonVanne = JsonSerializer.Serialize(vanne, ContractJson.Options);
+        var jsonOuverture = JsonSerializer.Serialize(ouverture, ContractJson.Options);
+
+        Assert.Contains("\"kind\":\"heating_valve\"", jsonVanne);
+        Assert.Contains("\"min\":5,\"max\":30,\"step\":0.5", jsonVanne);
+        Assert.Contains("\"set_external_temperature\"", jsonVanne);
+        Assert.Contains("\"kind\":\"number\"", jsonOuverture);
+        Assert.Contains("\"device_class\":\"valve_position\"", jsonOuverture);
+        Assert.DoesNotContain("\"step\"", jsonOuverture);
+        Assert.Equal(vanne.Step, JsonSerializer.Deserialize<EntityDescriptor>(jsonVanne, ContractJson.Options)!.Step);
+    }
+
+    [Fact]
     public void Un_champ_absent_n_est_pas_ecrit()
     {
         // Sans identifiant d'appareil, la disponibilité concerne le plugin lui-même.
@@ -202,9 +237,10 @@ public class MessageSerializationTests
 
     [Theory]
     [InlineData(ContractInfo.Version, true)]
-    [InlineData("0.2", true)]    // la 0.3 n'a fait qu'ajouter : un plugin 0.2 reste accepté
+    [InlineData("0.3", true)]    // la 0.4 n'a fait qu'ajouter : un plugin 0.3 reste accepté
+    [InlineData("0.2", true)]    // la 0.3 aussi : un plugin 0.2 reste accepté
     [InlineData("0.1", false)]
-    [InlineData("0.4", false)]
+    [InlineData("0.5", false)]
     [InlineData("1.0", false)]
     [InlineData("0.2.1", false)]
     [InlineData("", false)]

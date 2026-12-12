@@ -150,7 +150,7 @@ public sealed class CommandBus : ICommandBus, IDisposable
             return Journaliser(ordre, CommandOutcome.Failed, refus, debut, verifier ? CommandVerification.NotSent : CommandVerification.NotRequested);
 
         // L'attente est posée AVANT l'envoi : l'état peut revenir avant même que le plugin ait répondu.
-        var attendu = verifier ? EtatAttendu(entite!.Kind, ordre.Command) : null;
+        var attendu = verifier ? EtatAttendu(entite!.Kind, ordre.Command, ordre.Args) : null;
         Attente? attente = null;
         var cle = Guid.NewGuid();
         if (attendu is not null)
@@ -194,12 +194,14 @@ public sealed class CommandBus : ICommandBus, IDisposable
     }
 
     /// <summary>
-    /// L'état qui prouve l'effet d'un ordre, quand il en existe un : marche/arrêt d'un relais ou d'une lumière.
-    /// Une bascule n'en a pas (on ne sait pas d'où l'on part), ni un réglage de luminosité ou de volet.
-    /// Une entité indisponible ne confirme jamais rien.
+    /// L'état qui prouve l'effet d'un ordre, quand il en existe un : marche/arrêt d'un relais ou d'une lumière, mode ou
+    /// consigne d'une tête thermostatique. Une bascule n'en a pas (on ne sait pas d'où l'on part), ni un réglage de
+    /// luminosité ou de volet. Une entité indisponible ne confirme jamais rien.
     /// </summary>
-    private static Func<EntityStateSnapshot, bool>? EtatAttendu(EntityKind kind, string commande)
+    private static Func<EntityStateSnapshot, bool>? EtatAttendu(EntityKind kind, string commande, JsonElement? args)
     {
+        if (kind == EntityKind.HeatingValve) return EtatAttenduVanne(commande, args);
+
         bool? allume = commande switch
         {
             StandardCommands.TurnOn => true,
@@ -216,6 +218,35 @@ public sealed class CommandBus : ICommandBus, IDisposable
                                      on.GetBoolean() == voulu,
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Tête thermostatique (contrat 0.4) : <c>turn_on</c> est confirmé par le mode « heat », <c>turn_off</c> par « off »,
+    /// <c>set_temperature</c> par la consigne publiée égale à celle envoyée, à 0,05 °C près : l'expéditeur envoie une
+    /// valeur déjà alignée sur le pas de la vanne. La température externe n'a pas d'état qui la prouve : la vanne ne la
+    /// republie pas dans sa valeur.
+    /// </summary>
+    private static Func<EntityStateSnapshot, bool>? EtatAttenduVanne(string commande, JsonElement? args)
+    {
+        switch (commande)
+        {
+            case StandardCommands.TurnOn:
+            case StandardCommands.TurnOff:
+                var mode = commande == StandardCommands.TurnOn ? HeatingValveFields.ModeHeat : HeatingValveFields.ModeOff;
+                return s => Champ(s, HeatingValveFields.Mode) is { ValueKind: JsonValueKind.String } m && m.GetString() == mode;
+
+            case StandardCommands.SetTemperature
+                when args is { ValueKind: JsonValueKind.Object } a &&
+                     a.TryGetProperty("temperature", out var t) && t.TryGetDouble(out var consigne):
+                return s => Champ(s, HeatingValveFields.Target) is { ValueKind: JsonValueKind.Number } c &&
+                            Math.Abs(c.GetDouble() - consigne) <= 0.05;
+
+            default:
+                return null;
+        }
+
+        static JsonElement? Champ(EntityStateSnapshot s, string nom) =>
+            s.Available && s.Value.ValueKind == JsonValueKind.Object && s.Value.TryGetProperty(nom, out var v) ? v : null;
     }
 
     private Task SurEtatAsync(EntityStateChanged e, CancellationToken ct)

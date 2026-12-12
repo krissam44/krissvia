@@ -4,6 +4,17 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.10.0 — 12/12/2026
+
+**Plugins**
+- Contrat plugin ↔ cœur **0.4** (`docs/CONTRACT-V0.4.md`), première étape du chauffage à eau (`docs/CHAUFFAGE-EAU.md`,
+  PR 1) : deux nouveaux types d'entité, la **tête thermostatique** pilotée par consigne (`heating_valve` : consigne,
+  mode, chauffe, sonde ; commandes `turn_on`, `turn_off`, `set_temperature`, `set_external_temperature`) et la
+  **valeur réglable** (`number`, commande `set_value`), avec des bornes facultatives `min`, `max` et `step`, et trois
+  classes (`valve_position`, `heating_duty`, `window_detected`).
+- Un ordre vérifié sur une tête thermostatique est confirmé par son mode (marche, arrêt) ou par sa consigne publiée.
+- Les plugins 0.2 et 0.3 restent acceptés. Aucun plugin ne publie encore ces entités et rien ne change au chauffage.
+
 ## 1.9.1 — 12/12/2026
 
 **Thermostats**
