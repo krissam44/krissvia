@@ -8,6 +8,11 @@
 >
 > Mis à jour le 12/12/2026 : la chaudière est une **B2LB à régulation Vitotronic 100** (température constante, pas de
 > loi d'eau), § 3 réécrit en conséquence.
+>
+> Mis à jour le 20/12/2026 : **notice de montage reçue** (raccordements électriques, notice 5789 598 FR, p. 15 à 18).
+> Elle confirme la fiche 96 et le 0-10 V de l'extension EA1. Le thermostat actuel est un **Delta Dore Tybox filaire**, qui
+> sera **retiré** : le relais de Krissvia prend sa place, seul (§ 3.4). Économies estimées au § 3.6, pièces sans vanne
+> pendant la transition au § 4.5.
 
 ## 0. Questions à poser avant d'écrire le code
 
@@ -22,12 +27,14 @@ bloquante à la moins bloquante.
    Reste à savoir : quelle température d'eau est réglée aujourd'hui, et le programme de fonctionnement (chauffage et
    eau chaude, ou eau chaude seule).
 3. ~~Sonde extérieure~~ **Sans objet** : la Vitotronic 100 n'a pas de courbe de chauffe, et sa liste d'accessoires
-   ne comprend pas de sonde extérieure (§ 3.1).
-4. **Thermostat d'ambiance actuel : la question décisive.** Viessmann exige un Vitotrol 100 avec cette régulation pour
-   un fonctionnement piloté par la pièce (§ 3.2). Y en a-t-il un dans la maison ? De quel type : **UTA** (230 V,
-   horloge analogique), **UTDB** (à piles, écran, contact sec) ou **UTDB-RF** (sans fil, avec récepteur près de la
-   chaudière) ? Où est-il raccordé, et un boîtier d'extension (H4, EA1) est-il posé ? Une photo du thermostat et du
-   bornier de la chaudière suffit.
+   ne comprend pas de sonde extérieure (§ 3.1). La notice montre bien une borne de sonde extérieure (X3, borne 1),
+   mais les fonctions qui s'en servent y sont réservées « à une régulation en fonction de la température extérieure »,
+   ce que la HC1B n'est pas.
+4. ~~Thermostat d'ambiance actuel~~ **Répondu le 20/12** : un **Delta Dore Tybox filaire** (117 probablement, modèle
+   exact à relever), sans doute raccordé sur la **fiche 96, bornes L et 1**, à la place du pont d'usine (§ 3.2). Il sera
+   **retiré**, et le relais de Krissvia prendra sa place (§ 3.4). Reste à faire : une **photo de la fiche 96** et de
+   ses fils avant de toucher à quoi que ce soit, pour vérifier où arrive le Tybox et si un boîtier d'extension (EA1)
+   est posé.
 5. **Vitoconnect** (passerelle OPTO1 branchée sur l'Optolink) : la chaudière est-elle déjà dans ViCare ? Le vendeur cède-t-il le compte, ou
    faut-il réinstaller ?
 6. **Circuits** : un seul circuit de radiateurs, ou aussi un plancher chauffant ou une vanne mélangeuse ? L'eau
@@ -266,6 +273,20 @@ Vitotronic 100 HC1B sur la 222-W de type B2LA. **[non confirmé]** marque ce que
   - **pour un fonctionnement piloté par la température de la pièce, un Vitotrol 100 (UTA, UTDB ou UTDB-RF) est
     exigé** (réglementation allemande EnEV, d'après le guide) ;
   - marche et blocage externes possibles avec le boîtier d'**extension EA1**.
+- **Notice de montage** (5789 598 FR, « Raccordements électriques », p. 15 à 18, reçue le 20/12/2026) :
+  - **fiche 96** (230 V~) : alimentation des accessoires, **demande ou verrouillage externe**, et **thermostat
+    d'ambiance** (Vitotrol 100 UTA, UTDB ou UTDB-RF) entre les bornes **L et 1**, « retirer le pont lors du
+    raccordement ». Contact fermé = la chaudière chauffe ;
+  - le contact doit être **sans potentiel** (il n'amène aucune tension extérieure) et respecter la **classe de
+    protection II** ; câbles souples ; 6 A au plus pour tous les accessoires de la fiche 96 ;
+  - **code 4b** (groupe « Général »/1) : la fonction de L-1. Par défaut, thermostat d'ambiance. **4b:1** : demande
+    externe (eau chauffée à la consigne du code 9b). **4b:2** : verrouillage externe, contact fermé = **brûleur
+    arrêté** ;
+  - **X3** (très basse tension) : 1 = sonde extérieure, 2 = sonde de départ pour bouteille de découplage, A = récepteur
+    radio. **X14** : bus KM (extensions AM1 et EA1, Vitocom). **X21** : détecteur de CO ;
+  - **extension EA1** : entrées DE1 à DE3 (demande ou verrouillage externes, codes 3A, 3b, 3C) et **entrée 0-10 V**
+    pour la consigne de température d'eau : **0 à 1 V, pas de consigne ; 1 V = 10 °C ; 10 V = 100 °C**. Séparation
+    galvanique exigée entre la terre et le pôle moins de la source.
 - Pour mémoire, la plateforme récente (B2LF, B2LH : module HMU, bus CAN, Wi-Fi intégré, fiche 96 configurable) est
   décrite dans la [notice B2LF](https://community.viessmann.de/viessmann/attachments/viessmann/customers-gas/110985/1/5855203VMA00012_1.pdf)
   et la [notice B2LH](https://files.izi-by-edf-renov.fr/files/catalogue/produits/notice-installation-chaudiere-Viessmann-Vitodens-222-W.pdf).
@@ -279,8 +300,8 @@ Source principale : [guide de planification Vitodens 2015, § 7.1 et 7.4](https:
 
 | Option | Ce que dit la source | Pour | Contre |
 |---|---|---|---|
-| **Contact de thermostat d'ambiance (Vitotrol 100)** | **UTA** (réf. 7170 149) : thermostat 230 V à horloge, contact 6(1) A 250 V~, câble 3 fils 1,5 mm². **UTDB** (réf. Z007 691) : à piles, **contact sans potentiel** (6(1) A 230 V~ au plus, 1 mA 5 V au moins), câble 2 fils. **UTDB-RF** : sans fil, avec récepteur. L'**extension H4** (réf. 7197 227) raccorde un UTDB ou un thermostat 24 V en très basse tension. La fiche exacte de la chaudière (« 96 » d'après la notice B2LA) est **[non confirmé]** pour la B2LB | c'est **l'interface prévue par Viessmann** pour cette régulation : un relais sec commandé par Krissvia prend la place du Vitotrol. Local, simple, sans toucher aux réglages de la chaudière. Il ne faut ni Internet ni bus | ouvrir le bornier, avec l'accord du chauffagiste. Ce que coupe exactement l'ouverture du contact (brûleur et pompe du chauffage ; l'eau chaude sanitaire devrait continuer, puisqu'elle est prioritaire) est **[à vérifier sur place]** |
-| **Extension EA1** (réf. 7452 091) | 3 entrées tout-ou-rien (blocage externe, demande d'une température minimale d'eau de chaudière), 1 entrée **0-10 V** (consigne de température d'eau de chaudière), 1 sortie relais. La Vitotronic 100 cite « marche et blocage externes » avec elle. La compatibilité de l'entrée 0-10 V avec la HC1B n'est pas claire dans le tableau du guide **[non confirmé]** | une température d'eau commandée par Krissvia : de l'eau moins chaude par temps doux, donc une meilleure condensation, sans loi d'eau | un boîtier de plus à acheter et câbler. Inutile tant que le contact de thermostat suffit |
+| **Contact de thermostat d'ambiance (Vitotrol 100)** | **UTA** (réf. 7170 149) : thermostat 230 V à horloge, contact 6(1) A 250 V~, câble 3 fils 1,5 mm². **UTDB** (réf. Z007 691) : à piles, **contact sans potentiel** (6(1) A 230 V~ au plus, 1 mA 5 V au moins), câble 2 fils. **UTDB-RF** : sans fil, avec récepteur. L'**extension H4** (réf. 7197 227) raccorde un UTDB ou un thermostat 24 V en très basse tension. **Fiche 96, bornes L et 1**, confirmée par la notice de montage (§ 3.1) | c'est **l'interface prévue par Viessmann** pour cette régulation : un relais sec commandé par Krissvia prend la place du Vitotrol. Local, simple, sans toucher aux réglages de la chaudière. Il ne faut ni Internet ni bus | ouvrir le bornier, avec l'accord du chauffagiste. Ce que coupe exactement l'ouverture du contact (brûleur et pompe du chauffage ; l'eau chaude sanitaire devrait continuer, puisqu'elle est prioritaire) est **[à vérifier sur place]** |
+| **Extension EA1** (réf. 7452 091) | 3 entrées tout-ou-rien (blocage externe, demande d'une température minimale d'eau de chaudière), 1 entrée **0-10 V** (consigne de température d'eau de chaudière), 1 sortie relais. La Vitotronic 100 cite « marche et blocage externes » avec elle. **Confirmé par la notice de montage** : 1 V = 10 °C, 10 V = 100 °C, sous 1 V pas de consigne ; l'EA1 se raccorde au bus KM (X14) | une température d'eau commandée par Krissvia : de l'eau moins chaude par temps doux, donc une meilleure condensation, sans loi d'eau | un boîtier de plus à acheter et câbler, et une sortie 0-10 V isolée côté Krissvia. Inutile tant que le contact de thermostat suffit : c'est une PR facultative (PR 11, § 5) |
 | **Optolink, en local** | [vcontrold](https://github.com/openv/vcontrold), [optolink-splitter](https://github.com/philippoo66/optolink-splitter) (un Pi, une tête optique, du MQTT en lecture et en écriture, ViCare toujours possible à travers lui), [VitoWiFi](https://github.com/bertmelis/VitoWiFi) (ESP32). L'identifiant d'appareil d'une Vitotronic 100 HC1B pour vcontrold est **[non confirmé]** | lire dans Krissvia les températures, l'état du brûleur et la modulation ; écrire la température d'eau et le programme | matériel à fabriquer ou acheter, projets communautaires sans garantie. Utile pour voir, pas indispensable pour piloter |
 | **Cloud ViCare** | passerelle **Vitoconnect 100 OPTO1**, compatible HC1B d'après [Viessmann](https://www.viessmann.de/de/viessmann-apps/vitoconnect.ext.html). **1 450 appels par 24 h** en offre gratuite ([FAQ](https://developer.viessmann-climatesolutions.com/start/faq.html)), quota partagé avec l'application ([Home Assistant](https://www.home-assistant.io/integrations/vicare/)) | officiel | dépend d'Internet et de Viessmann ; passerelle à acheter si elle n'est pas déjà là (question 5) |
 | **OpenTherm** | un fil du forum Viessmann indique qu'il n'y en a pas pour une B2LB, du moins en Allemagne ([forum](https://community.viessmann.de/t5/Gas/vitodens-222-W-type-B2LB-opentherm/td-p/56911)) | — | **à écarter** |
@@ -297,9 +318,13 @@ intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce
   même quand aucune pièce ne demande. On réglera la température d'eau de chaudière aussi bas que le permet le jour le
   plus froid : vers **55 °C** au départ, pour que les retours restent assez froids pour condenser. On la remontera si
   une pièce n'atteint pas sa consigne.
-- **Le Vitotrol existant**, s'il y en a un (question 4) : il coupe toute la chaudière dès que **sa** pièce est chaude,
-  et les autres pièces n'ont plus d'eau chaude. Pendant la transition, on règle sa consigne au-dessus de la plus
-  haute consigne des pièces (par exemple 24 °C), pour qu'il ne coupe plus que par grand chaud.
+- **Le Tybox existant** (question 4) : il coupe toute la chaudière dès que **sa** pièce est chaude, et les autres
+  pièces n'ont plus d'eau chaude. Tant qu'il est là, on règle sa consigne au-dessus de la plus haute consigne des
+  pièces (par exemple 24 °C), pour qu'il ne coupe plus que par grand chaud. S'il est retiré **avant** la pose du relais
+  de Krissvia, il faut **remettre le pont entre L et 1** de la fiche 96 : sans lui, la chaudière ne chauffe plus.
+- **Les radiateurs sans vanne**, tant que tous ne sont pas équipés : à température constante, ils chauffent sans
+  régulation. Si beaucoup de pièces n'ont pas encore leur vanne, on garde le Tybox jusqu'à la pose du relais, ou l'on
+  baisse la température d'eau.
 - **Toutes vannes fermées** : la présence d'une soupape de décharge interne n'est pas confirmée pour la B2LB
   **[non confirmé]**. On garde un radiateur sans tête (question 8), ou le chauffagiste pose une soupape différentielle
   (§ 3.5).
@@ -308,15 +333,41 @@ intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce
 
 ### 3.4 Recommandation
 
-1. **Janvier** : température constante, sans pilotage (§ 3.3), Vitotrol réglé haut.
-2. **Dès que le bornier est connu** (janvier ou février) : un **relais commandé par Krissvia à la place du
-   Vitotrol 100**, piloté par le module du § 4 (PR 6). C'est là qu'est l'économie : la chaudière s'arrête quand aucune
-   pièce ne demande, ce qu'elle ne sait pas faire seule.
-   - Remplace un **UTDB** : un relais à **contact sec** (Zigbee ou Shelly).
-   - Remplace un **UTA** : le contact commute du 230 V ; un relais calibré pour cela, posé par quelqu'un d'habilité.
-   - **Secours** : si Krissvia ou le relais tombe en panne, la chaudière doit revenir **en demande**, sinon la maison
-     refroidit. Soit le relais est câblé pour que sa position de repos ferme le contact (contact repos), soit il
-     revient seul en marche après un délai (minuterie de retour du relais, réarmée par Krissvia à chaque arrêt).
+1. **Janvier** : température constante, sans pilotage (§ 3.3). Le Tybox reste en place, réglé haut, ou il est retiré
+   et le pont L-1 remis.
+2. **Dès que le relais est posé** (janvier ou février) : le **relais commandé par Krissvia, seul, à la place du
+   Tybox**, sur la fiche 96 entre **L et 1**, piloté par le module du § 4 (PR 6). C'est là qu'est l'économie : la
+   chaudière s'arrête quand aucune pièce ne demande, ce qu'elle ne sait pas faire seule.
+   - **Le relais** : un contact **inverseur** (COM / NO / NC), **sec**, prévu pour **230 V** (il commute la phase de la
+     chaudière elle-même), alimenté en 230 V et non sur piles, en Zigbee ou en Wi-Fi. Un relais qui n'a qu'un contact
+     NO (Shelly Plus 1, par exemple) ne convient pas au câblage de secours.
+   - **Le câblage** : COM et **NC** sur L et 1. Dans l'écran Chaudière, sortie « Relais à la place du thermostat
+     d'ambiance » et case **« contact repos »** cochée : relais éteint = contact fermé = demande.
+   - **Secours** : si Krissvia, le Pi ou le relais tombe en panne, le contact NC reste fermé et la chaudière chauffe
+     en continu, à sa température d'eau, comme avec le pont d'usine. Les vannes gardent leur dernière consigne et
+     régulent chaque pièce : rien ne gèle, rien ne surchauffe. Sans Tybox, Krissvia est le seul thermostat de la
+     maison : ce secours n'est pas facultatif.
+   - **Montage retenu au tableau électrique** (20/12/2026, références à vérifier sur les fiches techniques avant
+     commande) : un **Shelly Pro 1** (DIN, Ethernet et Wi-Fi, contact sec NO) commande la bobine 230 V d'un relais
+     modulaire **Finder 22.23.8.230.4000** (DIN, 1 NO + 1 NC, 20 A). Le contact **COM / NC du Finder** va sur **L et 1**
+     de la fiche 96. Shelly éteint ou en panne : bobine au repos, NC fermé, la chaudière chauffe ; Krissvia **allume**
+     le Shelly pour l'arrêter (case « contact repos »). Le contact du Finder est isolé de sa bobine : c'est le contact
+     sans potentiel qu'exige la notice. Réglages du Shelly : **« Power on default » sur Off** (après une coupure, la
+     chaudière repart) et **« Auto off » à 60 min**, garde-fou si le serveur tombe pendant un arrêt : le Shelly
+     s'éteint seul et la chaudière repart ; tant que Krissvia tourne, il le rallume 30 s plus tard (rattrapage de la
+     PR 6), soit environ 30 s de demande par heure d'arrêt. Le plugin Shelly n'a été vérifié que sur un Shelly EM de
+     génération 1 : le Pro 1 (génération 2) est à essayer à la pose.
+   - **Écartés** : un relais Zigbee DIN seul (Sunricher SR-ZG9042A-R ou équivalent) n'a qu'un contact NO et pas de
+     minuterie de retour ; le **SONOFF BASIC-ZB1GSP** est un interrupteur de puissance bipolaire (phase et neutre en
+     sortie), pas un contact sec ; le **Sonoff MINI-ZBD** a un NC mais n'est pas au format DIN.
+   - **Pas de changement de code dans la régulation** : la fonction « thermostat d'ambiance » de L-1 est celle d'usine.
+     Le **verrouillage externe (4b:2)** est écarté : il marcherait avec un simple contact NO, mais il arrête **tout le
+     brûleur**, eau chaude sanitaire comprise, et demande de recoder la régulation.
+   - **La pose** : le contact commute du 230 V, en classe II : par quelqu'un d'habilité, avec l'accord du chauffagiste
+     (question 7). La photo de la fiche 96 (question 4) vient avant.
+   - **Avant d'activer la sortie**, toutes les pièces doivent compter dans la demande, par une vanne ou par un
+     thermostat « sans actionneur » (§ 4.5) : sinon Krissvia arrêterait la chaudière pendant qu'une pièce sans vanne a
+     froid.
    - **Fait dans Krissvia le 12/12/2026 (PR 6, 1.16.0)**, sans attendre le bornier : écran Chaudière, sortie « Relais à
      la place du thermostat d'ambiance », un switch quelconque, et la case « contact repos » (relais éteint = demande)
      pour le câblage sûr. Ordre seulement sur changement, origine `chaudiere` dans le journal ; un ordre refusé est
@@ -325,11 +376,11 @@ intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce
      froide ne l'arrête pas le temps de la confirmation, une maison chaude l'arrête sans attendre la marche minimale.
      Retirer la sortie, changer de relais ou désactiver la demande laisse d'abord l'ancien relais en demande
      (`chaudiere:liberation`) : la chaudière reprend sa régulation au lieu de rester arrêtée. Krissvia ne peut pas
-     vérifier le câblage : la minuterie de retour, si on la choisit, se règle dans le relais. Reste à faire sur place :
-     les questions 4 et 7, puis le câblage.
+     vérifier le câblage. Reste à faire sur place : la photo (question 4), l'accord (question 7), puis la pose.
 3. **Plus tard, facultatif** : **optolink-splitter** pour voir dans Krissvia le brûleur, la modulation et les
    températures (PR 7, en lecture). Puis, si l'on veut une eau moins chaude par temps doux, une température d'eau
-   commandée (Optolink en écriture, ou extension EA1 en 0-10 V).
+   commandée : par l'**extension EA1 en 0-10 V**, confirmée par la notice (PR 11), ou par l'Optolink en écriture.
+   Krissvia calculerait alors sa propre loi d'eau, d'après la météo et la demande des pièces.
 4. **ViCare** seulement si un Vitoconnect est déjà là, et pour l'affichage : le cloud et le quota s'accordent mal
    avec le principe de Krissvia de rester local.
 
@@ -338,6 +389,17 @@ intacte. Les vannes, pilotées par Krissvia, dosent la chaleur pièce par pièce
 Quand toutes les vannes ferment, l'eau doit encore pouvoir circuler : un radiateur sans tête, ou une soupape
 différentielle posée par le chauffagiste, puisque le by-pass interne de la B2LB n'est pas confirmé. Le module du § 4
 ne garantit rien de ce côté-là : il coupe la demande, pas la pompe.
+
+### 3.6 Les économies, en ordres de grandeur
+
+Des estimations, pas des promesses : la mesure sera la comparaison des relevés de gaz avant et après, et le temps
+« sans demande » que montre la carte Chaudière (§ 4.4).
+
+| Levier | Gain plausible | Condition |
+|---|---|---|
+| Planning et absence pièce par pièce, fenêtres | 10 à 20 % | selon ce que faisait le Tybox ; environ 7 % par degré baissé, d'après l'ADEME |
+| Chaudière arrêtée quand aucune pièce ne demande | quelques %, 3 à 8 % | relais posé (§ 3.4), toutes les pièces dans la demande (§ 4.5) |
+| Eau moins chaude, donc meilleure condensation | quelques % de plus | EA1 en 0-10 V (PR 11), ou température d'eau réglée bas à la main |
 
 ## 4. Le module « Demande de chauffe » : agréger les pièces pour la chaudière
 
@@ -377,7 +439,7 @@ Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui 
 
 | Interface | Ce que fait la demande |
 |---|---|
-| Contact de thermostat d'ambiance (à la place du Vitotrol 100, § 3.4) | un switch (relais) : `turn_on` = demande, contact fermé. Krissvia ou le relais en panne, la chaudière doit revenir **en demande** : contact repos fermé, ou minuterie de retour du relais (§ 3.4) |
+| Contact de thermostat d'ambiance (fiche 96, L-1, à la place du Tybox, § 3.4) | un switch (relais) inverseur câblé sur NC, case « contact repos » : relais éteint = contact fermé = demande. Krissvia ou le relais en panne, la chaudière revient **en demande** (§ 3.4) |
 | Optolink ou cloud (§ 3.2) | demande → programme « chauffage et eau chaude » ; fin de demande → « eau chaude seule ». Plus tard : la température d'eau de chaudière suit la pièce la plus demandeuse (`Number`, `set_value`) |
 | Aucune (température constante, § 3.3) | rien à piloter : le module tourne quand même et publie sa demande. On voit ainsi, avant de câbler quoi que ce soit, combien de fois par jour la chaudière aurait été arrêtée |
 
@@ -389,6 +451,20 @@ Un sensor objet publié par le cœur, de classe `boiler_demand` : `{"demand": tr
 "origin"}}`. Rien n'est déclaré tant que la demande n'a jamais été activée. Il est historisé et a sa carte
 au tableau de bord. La décision est une fonction pure (`BoilerDemand.Decide(état précédent, pièces, réglages,
 maintenant)`), testée comme `Tpi` et `Preheat`.
+
+### 4.5 Pendant la transition : les pièces sans vanne
+
+Les vannes arrivent radiateur par radiateur. Une pièce sans vanne chauffe dès que la chaudière tourne, mais la demande
+de chauffe ne la connaît pas : elle ne compte que les thermostats qui pilotent quelque chose. Une fois le relais posé
+(§ 3.4), Krissvia pourrait donc arrêter la chaudière pendant que cette pièce a froid.
+
+- **Tant que peu de pièces ont une vanne** : sortie « Aucune ». Les vannes dosent la chaleur de leur pièce, la
+  chaudière reste à température constante (le Tybox réglé haut, ou le pont L-1), et la carte Chaudière mesure déjà ce
+  qu'on gagnerait.
+- **Ensuite** : chaque pièce sans vanne reçoit une **sonde** (Zigbee) et un **thermostat « sans actionneur »** : il
+  calcule sa consigne (planning, absence, fenêtre) et son statut, n'envoie rien, et sa pièce compte dans la demande
+  comme les autres (« sous la consigne »). C'est la PR 10 (§ 5).
+- **La sortie relais ne s'active** que lorsque toutes les pièces comptent, par une vanne ou par une sonde.
 
 ## 5. Découpage en PR
 
@@ -404,13 +480,19 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 | 3 | **Réglage « actionneur »** (fait le 12/12/2026) | `Actuator` (`Relay` par défaut, `ValveSetpoint`), `ValveEntityIds`, validation, références (`ClimateEntityReferences`) ; dans l'écran du thermostat, le choix de l'actionneur et la liste des vannes. Le moteur ne pilote pas encore les vannes : statut « Actionneur non pris en charge ». **Test de non-régression** : un thermostat lu sans le champ vaut `Relay`, et tous les tests existants passent sans modification | M | oui |
 | 4 | **Moteur : mode « Consigne de vanne »** (fait le 12/12/2026 ; sans inhibiteur pour les vannes, voir § 1.3) | consigne, sonde externe (§ 1.4), mode `heat` et `off`, rattrapage à 3 min, délai de vérification de l'inhibiteur pour les vannes, sonde perdue en régulation dégradée, fenêtre, surconsigne du préchauffage, apprentissage de la pente, instantané (puissance = `heating_duty`, chauffe = une vanne en `heat`), série d'historique `heating`, Auto-TPI masqué. Tests du moteur avec un faux bus, comme les tests actuels | M-L | **oui** |
 | 5 | **Demande de chauffe, sans sortie** (faite le 12/12/2026 : écran Chaudière, entité `sensor.chaudiere_demande_de_chauffe` ; carte « Chaudière » au tableau de bord le 12/12/2026, en 1.15.0) | le module du § 4, sa carte, son historique ; sortie `none` | M | utile : il mesure la demande dès les premiers jours |
-| 6 | **Demande de chauffe : sortie relais** (faite le 12/12/2026 en 1.16.0, § 3.4 ; le câblage attend les questions 4 et 7) | sortie vers un switch qui remplace le Vitotrol 100 (§ 3.4), après réponse aux questions 4 et 7. Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
-| 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme et de la température d'eau ensuite | L | facultatif, après l'emménagement |
+| 6 | **Demande de chauffe : sortie relais** (faite le 12/12/2026 en 1.16.0, § 3.4 ; la pose attend la photo de la fiche 96, la question 7 et la PR 10) | sortie vers un switch qui remplace le thermostat d'ambiance, le Tybox (§ 3.4). Avec une Vitotronic 100, c'est la seule façon d'arrêter la chaudière quand aucune pièce ne demande : **la plus utile des PR chaudière** | S | janvier ou février |
+| 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme ensuite. La température d'eau commandée passe plutôt par la PR 11 | L | facultatif, après l'emménagement |
 | 8 | **Mode « Ouverture de vanne »** | `ValveOpening`, `Number` des positions dans le plugin, essais préalables sur une vanne (§ 1.3) | M | plus tard, si besoin |
 | 9 | **Correction lente de la consigne** | intégrale sur la consigne envoyée, pour une pièce sans sonde Krissvia (§ 1.4) | S | si besoin |
+| 10 | **Thermostat « sans actionneur »** (ajoutée le 20/12/2026) | `HeatingActuator.None` : consigne, statut et historique d'une pièce sans vanne, à partir de sa sonde ; aucun ordre ; la pièce compte dans la demande de chauffe (§ 4.5) | S | avant d'activer le relais |
+| 11 | **Consigne d'eau en 0-10 V** (ajoutée le 20/12/2026, facultative) | sortie de la demande de chauffe vers l'entrée 0-10 V de l'EA1 (§ 3.1) : une loi d'eau calculée par Krissvia (température extérieure ou prévision, pièce la plus demandeuse), sous 1 V hors demande. Matériel : EA1 sur le bus KM, sortie 0-10 V isolée | M | après quelques semaines de mesure |
 
 **Calendrier visé.** PR 1 à 3 avant le 24/12. Le travail sur la PR 2 commence dès qu'une vanne est reçue, sur le
 Zigbee2MQTT de la seconde instance ou un Zigbee2MQTT d'essai. PR 4 avant le 31/12. PR 5 dans la première semaine de
 janvier. À l'emménagement : vannes appairées, thermostats créés en « Consigne de vanne », chaudière laissée sur sa
-propre régulation, eau vers 55 °C, Vitotrol éventuel réglé haut (§ 3.3). La PR 6 est faite ; son câblage attend la
-réponse aux questions 4 et 7.
+propre régulation, eau vers 55 °C, Tybox réglé haut ou retiré avec le pont L-1 remis (§ 3.3). La PR 6 est faite ; sa
+pose attend la photo de la fiche 96 (question 4), l'accord du chauffagiste (question 7) et la PR 10.
+
+**Hors de ce document.** Une **tablette murale** avec une version tablette de Krissvia remplacera, côté usage, le
+Tybox retiré. Elle ne fera qu'afficher et commander : la régulation reste sur le serveur, et une tablette éteinte ne
+change rien au chauffage. Chantier à part.
