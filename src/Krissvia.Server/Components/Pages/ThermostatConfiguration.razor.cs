@@ -244,7 +244,7 @@ public partial class ThermostatConfiguration
             Actuator = Actionneur,
             // Une seule des deux listes compte : l'autre, gardée à l'écran le temps d'hésiter, n'est pas enregistrée.
             SwitchEntityIds = Relais ? Radiateurs.ToList() : [],
-            ValveEntityIds = Relais ? [] : Vannes.ToList(),
+            ValveEntityIds = Actionneur == HeatingActuator.ValveSetpoint ? Vannes.ToList() : [],
             OutdoorTemperatureEntityId = string.IsNullOrEmpty(SondeExterieure) ? null : SondeExterieure,
             // L'ancien capteur unique passe dans la liste : un seul endroit à lire désormais.
             OpeningEntityId = null,

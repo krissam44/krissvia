@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Krissvia.Climate.Boiler;
 using Krissvia.Climate.Thermostats;
 using Krissvia.Contracts;
 using Krissvia.Core.Commands;
@@ -486,6 +487,77 @@ public class ThermostatVannesTests
         Assert.Equal(["valve.vanne_cuisine"], s.UnknownSwitches);
         Assert.DoesNotContain(b.Ordres(), c => c.EntityId == "valve.vanne_cuisine");
         Assert.Equal(3, b.Ordres(entite: b.Vanne).Count);
+    }
+
+    // ── Sans actionneur (suivi seulement) ────────────────────────────────────
+
+    private static ThermostatSettings SansActionneur(ThermostatSettings t) =>
+        t with { Actuator = HeatingActuator.None, ValveEntityIds = [] };
+
+    [Fact]
+    public async Task Sans_actionneur_le_thermostat_calcule_consigne_et_statut_sans_rien_envoyer()
+    {
+        var b = new Banc();
+        b.Mesurer(18);
+
+        var s = await b.DemarrerAsync(b.Salon(SansActionneur));
+        await b.AvancerAsync(TimeSpan.FromMinutes(5), piece: 18);
+
+        Assert.Empty(b.Ordres());
+        Assert.Equal(ThermostatStatus.Idle, s.Status);
+        Assert.Equal(20, s.Target);
+        Assert.Equal(18, s.Temperature);
+        Assert.False(s.Heating);
+        Assert.Equal(0, s.Power);
+        Assert.Empty(s.UnknownSwitches);
+
+        // Et la pièce compte dans la demande de chauffe, sur l'écart à sa consigne.
+        var piece = BoilerDemand.Room(new BoilerRoom("salon"), b.Salon(SansActionneur), s, false, 7);
+        Assert.True(piece.Demanding);
+        Assert.Equal(RoomReasons.BelowTarget, piece.Reason);
+        Assert.True(piece.Urgent);   // 2 °C sous la consigne
+    }
+
+    [Fact]
+    public async Task Sans_actionneur_la_fenetre_et_le_prechauffage_changent_le_statut()
+    {
+        var b = new Banc();
+        b.Mesurer(16);
+        var planning = new WeeklySchedule
+        {
+            Days = new Dictionary<DayOfWeek, IReadOnlyList<ScheduleSlot>>
+            {
+                [DayOfWeek.Wednesday] = [new ScheduleSlot(TimeSpan.FromHours(13), TimeSpan.FromHours(15), ThermostatMode.Comfort)],
+            },
+            DefaultMode = ThermostatMode.Eco,
+        };
+
+        var s = await b.DemarrerAsync(b.Salon(t => SansActionneur(t) with { ScheduleActive = true, Schedule = planning }));
+        Assert.Equal(ThermostatStatus.Preheating, s.Status);
+        Assert.Equal(20, s.Target);
+
+        await b.Moteur.ConfigureAsync([b.Salon(t => SansActionneur(t) with { OpeningEntityIds = [b.Fenetre] })]);
+        b.Etats.Set(b.Fenetre, false, b.Horloge.GetUtcNow());
+        await b.TickAsync();
+        b.Etats.Set(b.Fenetre, true, b.Horloge.GetUtcNow());
+        s = await b.AvancerAsync(TimeSpan.FromMinutes(3), piece: 16);
+
+        Assert.Equal(ThermostatStatus.WindowOpen, s.Status);
+        Assert.Empty(b.Ordres());
+        Assert.False(BoilerDemand.Room(new BoilerRoom("salon"), b.Salon(SansActionneur), s, true, 7).Demanding);
+    }
+
+    [Fact]
+    public void Sans_actionneur_le_thermostat_ne_pilote_ni_relais_ni_vanne()
+    {
+        var t = new ThermostatSettings
+        {
+            Id = "bureau", TemperatureEntityId = "sensor.t", SwitchEntityIds = [], Actuator = HeatingActuator.None,
+        };
+        t.Validate();
+
+        Assert.Throws<ArgumentException>(() => (t with { ValveEntityIds = ["valve.v"] }).Validate());
+        Assert.Throws<ArgumentException>(() => (t with { SwitchEntityIds = ["switch.r"] }).Validate());
     }
 
     // ── Préchauffage et pente ────────────────────────────────────────────────
