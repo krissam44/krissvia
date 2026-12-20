@@ -109,12 +109,13 @@ Points relevés sur la page :
 
 ### 1.2 Le réglage « actionneur » d'un thermostat
 
-Un nouveau champ de `ThermostatSettings`, `Actuator`, avec trois valeurs :
+Un nouveau champ de `ThermostatSettings`, `Actuator`, avec quatre valeurs :
 
 | Valeur | Libellé | Ce que Krissvia pilote | Quand |
 |---|---|---|---|
 | `Relay` (**défaut**) | Relais | `SwitchEntityIds` en tout-ou-rien, par cycles TPI de 10 min : **inchangé** | Le Pi, aujourd'hui et demain |
 | `ValveSetpoint` | Consigne de vanne | la **consigne** de chaque vanne ; la vanne régule | Janvier 2027 |
+| `None` (fait en 1.17.0) | Sans actionneur (suivi seulement) | **rien** : consigne, statut et historique à partir de la sonde, pour une pièce dont le radiateur n'a pas encore de vanne ; elle compte dans la demande de chauffe (§ 4.5) | Pendant la transition |
 | `ValveOpening` | Ouverture de vanne | l'**ouverture** de chaque vanne, en continu, sans cycles marche-arrêt | Plus tard, après essai (§ 1.3) |
 
 - Un thermostat lu en base sans ce champ vaut `Relay`. La configuration du Pi n'a donc rien à migrer, et ses
@@ -408,11 +409,12 @@ qui la nourrit et l'applique, une entité publiée par le cœur. Sur le Pi, il n
 
 ### 4.1 La demande d'une pièce
 
-Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui pilotent des vannes) :
+Pour chaque thermostat déclaré « sur la chaudière » (en pratique, ceux qui pilotent des vannes, et ceux sans actionneur) :
 
 | Actionneur | La pièce demande quand… | Elle cesse de demander quand… |
 |---|---|---|
 | Consigne de vanne | au moins une de ses vannes publie `heating = true`, **ou** la pièce est à plus de 0,3 °C sous sa consigne. La seconde condition couvre une vanne qui tarde à publier | aucune vanne ne chauffe **et** la pièce est à 0,1 °C ou moins de sa consigne |
+| Sans actionneur (§ 4.5) | la pièce est à plus de 0,3 °C sous sa consigne, ou elle préchauffe | la pièce est à 0,1 °C ou moins de sa consigne |
 | Ouverture de vanne | puissance TPI ≥ 10 % | puissance TPI < 5 % |
 
 - Une pièce en **préchauffage** demande : c'est précisément quand il faut de l'eau chaude.
@@ -463,7 +465,11 @@ de chauffe ne la connaît pas : elle ne compte que les thermostats qui pilotent 
   qu'on gagnerait.
 - **Ensuite** : chaque pièce sans vanne reçoit une **sonde** (Zigbee) et un **thermostat « sans actionneur »** : il
   calcule sa consigne (planning, absence, fenêtre) et son statut, n'envoie rien, et sa pièce compte dans la demande
-  comme les autres (« sous la consigne »). C'est la PR 10 (§ 5).
+  comme les autres (« sous la consigne »). C'est la PR 10 (§ 5), **faite le 20/12/2026 en 1.17.0** : actionneur
+  « Sans actionneur (suivi seulement) » dans l'écran du thermostat. Le moteur prend le chemin des vannes, sans vanne :
+  planning, absence, fenêtre et préchauffage changent la consigne et le statut, aucun ordre n'est envoyé, la puissance
+  reste à 0 et la pente ne s'apprend pas (rien ne dit quand le radiateur chauffe). Quand la vanne arrive, on passe le
+  thermostat en « Consigne de vanne » et on la choisit : la pièce garde son planning et son historique.
 - **La sortie relais ne s'active** que lorsque toutes les pièces comptent, par une vanne ou par une sonde.
 
 ## 5. Découpage en PR
@@ -484,14 +490,14 @@ pour le correctif du préchauffage à pleine puissance. Le Pi peut recevoir chac
 | 7 | **Plugin chaudière** | optolink-splitter par MQTT (§ 3.4), ou ViCare si un Vitoconnect est déjà là. Lecture d'abord (températures, brûleur, modulation), écriture du programme ensuite. La température d'eau commandée passe plutôt par la PR 11 | L | facultatif, après l'emménagement |
 | 8 | **Mode « Ouverture de vanne »** | `ValveOpening`, `Number` des positions dans le plugin, essais préalables sur une vanne (§ 1.3) | M | plus tard, si besoin |
 | 9 | **Correction lente de la consigne** | intégrale sur la consigne envoyée, pour une pièce sans sonde Krissvia (§ 1.4) | S | si besoin |
-| 10 | **Thermostat « sans actionneur »** (ajoutée le 20/12/2026) | `HeatingActuator.None` : consigne, statut et historique d'une pièce sans vanne, à partir de sa sonde ; aucun ordre ; la pièce compte dans la demande de chauffe (§ 4.5) | S | avant d'activer le relais |
+| 10 | **Thermostat « sans actionneur »** (ajoutée et faite le 20/12/2026, en 1.17.0) | `HeatingActuator.None` : consigne, statut et historique d'une pièce sans vanne, à partir de sa sonde ; aucun ordre ; la pièce compte dans la demande de chauffe (§ 4.5) | S | avant d'activer le relais |
 | 11 | **Consigne d'eau en 0-10 V** (ajoutée le 20/12/2026, facultative) | sortie de la demande de chauffe vers l'entrée 0-10 V de l'EA1 (§ 3.1) : une loi d'eau calculée par Krissvia (température extérieure ou prévision, pièce la plus demandeuse), sous 1 V hors demande. Matériel : EA1 sur le bus KM, sortie 0-10 V isolée | M | après quelques semaines de mesure |
 
 **Calendrier visé.** PR 1 à 3 avant le 24/12. Le travail sur la PR 2 commence dès qu'une vanne est reçue, sur le
 Zigbee2MQTT de la seconde instance ou un Zigbee2MQTT d'essai. PR 4 avant le 31/12. PR 5 dans la première semaine de
 janvier. À l'emménagement : vannes appairées, thermostats créés en « Consigne de vanne », chaudière laissée sur sa
 propre régulation, eau vers 55 °C, Tybox réglé haut ou retiré avec le pont L-1 remis (§ 3.3). La PR 6 est faite ; sa
-pose attend la photo de la fiche 96 (question 4), l'accord du chauffagiste (question 7) et la PR 10.
+pose attend la photo de la fiche 96 (question 4), l'accord du chauffagiste (question 7) et la création des thermostats sans actionneur (PR 10, faite).
 
 **Hors de ce document.** Une **tablette murale** avec une version tablette de Krissvia remplacera, côté usage, le
 Tybox retiré. Elle ne fera qu'afficher et commander : la régulation reste sur le serveur, et une tablette éteinte ne

@@ -4,6 +4,14 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.17.0 — 20/12/2026
+
+**Thermostats : actionneur « Sans actionneur (suivi seulement) »**
+- Pour une pièce dont le radiateur n'a pas encore de vanne : le thermostat calcule sa consigne (planning, absence,
+  fenêtre, préchauffage) et son statut à partir de sa sonde, sans rien piloter, et sa pièce compte dans la demande de
+  chauffe (« sous la consigne ») comme les autres. Choix dans l'écran du thermostat, onglet Général.
+- Les thermostats à relais et à vannes ne changent pas.
+
 ## 1.16.3 — 20/12/2026
 
 **Chauffage à eau** (documentation, aucun changement de comportement)

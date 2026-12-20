@@ -239,8 +239,9 @@ public sealed partial class ThermostatEngine(
             ? OutdoorForecast.Anticipated(states.Get(prevision), maintenant)
             : null;
         // Têtes thermostatiques : un chemin à part (ThermostatEngine.Vannes.cs). Celui des relais, ci-dessous, n'en
-        // dépend pas : un thermostat à relais suit exactement le même code qu'avant les vannes.
-        if (t.Actuator == HeatingActuator.ValveSetpoint)
+        // dépend pas : un thermostat à relais suit exactement le même code qu'avant les vannes. Un thermostat sans
+        // actionneur prend le même chemin, sans vanne : consigne et statut calculés, aucun ordre envoyé.
+        if (t.Actuator is HeatingActuator.ValveSetpoint or HeatingActuator.None)
             return await TraiterVannesAsync(t, rt, mode, cible, sonde, interieur, exterieur, prevue, foyer, maintenant, heureLocale, ct);
         if (t.Actuator != HeatingActuator.Relay)
         {

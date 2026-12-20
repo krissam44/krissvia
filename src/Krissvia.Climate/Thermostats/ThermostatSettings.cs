@@ -74,6 +74,13 @@ public enum HeatingActuator
     /// envoie la température de la pièce, la vanne régule (ThermostatEngine.Vannes.cs).
     /// </summary>
     ValveSetpoint = 1,
+
+    /// <summary>
+    /// Rien à piloter : une pièce dont le radiateur n'a pas encore de vanne (docs/CHAUFFAGE-EAU.md § 4.5). Le thermostat
+    /// calcule sa consigne (planning, absence, fenêtre, préchauffage) et son statut à partir de sa sonde, n'envoie aucun
+    /// ordre, et sa pièce compte dans la demande de chauffe comme les autres (« sous la consigne »).
+    /// </summary>
+    None = 2,
 }
 
 /// <summary>Paramètres de la régulation TPI (valeurs par défaut de DomoMud).</summary>
@@ -123,7 +130,7 @@ public sealed record ThermostatSettings
     /// <summary>Sonde intérieure (sensor, °C).</summary>
     public required string TemperatureEntityId { get; init; }
 
-    /// <summary>Ce que pilote le thermostat : des relais (par défaut) ou des têtes thermostatiques.</summary>
+    /// <summary>Ce que pilote le thermostat : des relais (par défaut), des têtes thermostatiques, ou rien (suivi seulement).</summary>
     public HeatingActuator Actuator { get; init; } = HeatingActuator.Relay;
 
     /// <summary>Radiateurs : switches pilotés ensemble. Vide pour un thermostat à vannes.</summary>
@@ -238,6 +245,11 @@ public sealed record ThermostatSettings
         {
             if (SwitchEntityIds.Count == 0) throw new ArgumentException($"{Id} : aucun radiateur à piloter.");
             if (ValveEntityIds.Count > 0) throw new ArgumentException($"{Id} : un thermostat à relais ne pilote pas de vanne.");
+        }
+        else if (Actuator == HeatingActuator.None)
+        {
+            if (SwitchEntityIds.Count > 0 || ValveEntityIds.Count > 0)
+                throw new ArgumentException($"{Id} : un thermostat sans actionneur ne pilote ni relais ni vanne.");
         }
         else
         {

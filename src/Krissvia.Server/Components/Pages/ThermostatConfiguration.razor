@@ -33,9 +33,15 @@ else if (_m is not null && _planning is not null)
                     </MudItem>
                     <MudItem xs="12" md="6">
                         <MudSelect Dense="true" T="HeatingActuator" @bind-Value="_m.Actionneur" Label="Actionneur" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                   HelperText="@(_m.Relais ? "Relais tout-ou-rien, par cycles de chauffe" : "Têtes thermostatiques : Krissvia envoie la consigne et la température de la pièce, la vanne régule")">
+                                   HelperText="@(_m.Actionneur switch
+                                   {
+                                       HeatingActuator.Relay => "Relais tout-ou-rien, par cycles de chauffe",
+                                       HeatingActuator.ValveSetpoint => "Têtes thermostatiques : Krissvia envoie la consigne et la température de la pièce, la vanne régule",
+                                       _ => "Radiateur sans vanne : consigne et statut seulement, rien n'est piloté ; la pièce compte dans la demande de chauffe",
+                                   })">
                             <MudSelectItem Value="HeatingActuator.Relay">Relais</MudSelectItem>
                             <MudSelectItem Value="HeatingActuator.ValveSetpoint">Consigne de vanne</MudSelectItem>
+                            <MudSelectItem Value="HeatingActuator.None">Sans actionneur (suivi seulement)</MudSelectItem>
                         </MudSelect>
                     </MudItem>
                     <MudItem xs="12" md="6">
@@ -50,7 +56,7 @@ else if (_m is not null && _planning is not null)
                                 }
                             </MudSelect>
                         }
-                        else
+                        else if (_m.Actionneur == HeatingActuator.ValveSetpoint)
                         {
                             <MudSelect Dense="true" T="string" @bind-SelectedValues="_m.Vannes" MultiSelection="true" Label="Vannes"
                                        Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Têtes thermostatiques pilotées ensemble (deux radiateurs dans la même pièce)"
@@ -180,7 +186,14 @@ else if (_m is not null && _planning is not null)
                     Pente de chauffe @Pente. Corrigée par la prévision météo quand le thermostat en a une. Avance de @(Preheat.MaxMinutes / 60) h au plus.
                 </MudText>
 
-                @if (!_m.Relais)
+                @if (_m.Actionneur == HeatingActuator.None)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                        Sans actionneur, rien n'est piloté : les coefficients, le cycle et l'inertie ci-dessous ne servent pas.
+                        Le préchauffage avance la consigne, et donc la demande de chauffe de la pièce.
+                    </MudAlert>
+                }
+                else if (!_m.Relais)
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
                         Avec des vannes, c'est la vanne qui régule : les coefficients, le cycle et l'inertie ci-dessous ne servent qu'aux relais.
