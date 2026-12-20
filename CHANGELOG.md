@@ -4,6 +4,19 @@ La version est dans `Directory.Build.props`. Elle s'affiche dans le menu ⋮ et 
 `deploy/publier.ps1`. Chaque PR l'incrémente et ajoute ici son entrée : le 2ᵉ chiffre pour une nouveauté, le 3ᵉ pour
 une correction ou un ajustement d'un écran existant (`docs/DEPLOIEMENT.md` § 6). L'appli mobile a sa propre version.
 
+## 1.16.3 — 20/12/2026
+
+**Chauffage à eau** (documentation, aucun changement de comportement)
+- `docs/CHAUFFAGE-EAU.md` mis à jour d'après la notice de montage de la chaudière (raccordements électriques) : le
+  thermostat d'ambiance se raccorde sur la fiche 96, bornes L et 1, par un contact sans potentiel ; l'extension EA1
+  accepte une consigne de température d'eau en 0-10 V.
+- Le Tybox filaire sera retiré : le relais de Krissvia, à contact inverseur câblé sur NC, prend seul sa place, pour
+  qu'une panne laisse la chaudière chauffer. Le verrouillage externe est écarté (il couperait l'eau chaude sanitaire).
+- Montage retenu au tableau : un Shelly Pro 1 commande un relais modulaire Finder 22.23 (1 NO + 1 NC), dont le
+  contact NC va sur la chaudière ; « Power on default » sur Off et « Auto off » à 60 min sur le Shelly.
+- Ajouts : les économies estimées, les pièces sans vanne pendant la transition, et deux PR à venir (thermostat « sans
+  actionneur », consigne d'eau en 0-10 V).
+
 ## 1.16.2 — 12/12/2026
 
 **Thermostats** (régulation)
